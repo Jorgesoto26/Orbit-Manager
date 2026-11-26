@@ -1,43 +1,59 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useProject } from '@/context/ProjectContext';
-import { useBiometricAuth } from '@/context/BiometricAuthContext';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/Card';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Badge } from '@/components/ui/Badge';
-import {
-  Settings,
-  ShieldCheck,
-  Trash2,
-  Download,
-  Fingerprint,
-  RefreshCw,
-  KeyRound,
-  Check,
-} from 'lucide-react';
+import { Settings, Trash2, Download, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function ProjectSettings() {
-  const { activeProject, saveProject, deleteProject, testProjectConnection } = useProject();
-  const { decryptedProjects, hasBiometrics, isBiometricSupported } = useBiometricAuth();
+  const navigate = useNavigate();
+  const { projects, activeProject, saveProject, deleteProject, testProjectConnection } = useProject();
 
   const [formData, setFormData] = useState({
-    name: activeProject?.name || '',
-    tagline: activeProject?.tagline || '',
-    category: activeProject?.category || '',
-    color: activeProject?.color || '#6366f1',
-    supabaseUrl: activeProject?.supabaseUrl || '',
-    anonKey: activeProject?.anonKey || '',
-    serviceRoleKey: activeProject?.serviceRoleKey || '',
+    name: '',
+    tagline: '',
+    category: '',
+    color: '#6366f1',
+    supabaseUrl: '',
+    anonKey: '',
+    defaultEmail: '',
+    authTable: '',
   });
 
   const [testing, setTesting] = useState(false);
+
+  useEffect(() => {
+    if (activeProject) {
+      setFormData({
+        name: activeProject.name || '',
+        tagline: activeProject.tagline || '',
+        category: activeProject.category || '',
+        color: activeProject.color || '#6366f1',
+        supabaseUrl: activeProject.supabaseUrl || '',
+        anonKey: activeProject.anonKey || '',
+        defaultEmail: activeProject.defaultEmail || '',
+        authTable: activeProject.authTable || '',
+      });
+    }
+  }, [activeProject?.id]);
+
+  if (!activeProject) {
+    return (
+      <div className="text-center py-20 space-y-4">
+        <p className="text-slate-400">Selecciona un proyecto en Orbit Hub para ver sus ajustes.</p>
+        <Button onClick={() => navigate('/')}>Ir a Orbit Hub</Button>
+      </div>
+    );
+  }
 
   const handleSave = async (e) => {
     e.preventDefault();
     await saveProject({
       ...activeProject,
       ...formData,
+      authTable: formData.authTable.trim() || null,
     });
   };
 
@@ -53,35 +69,39 @@ export default function ProjectSettings() {
   };
 
   const handleExportBackup = () => {
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(decryptedProjects, null, 2));
+    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(projects, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute('href', dataStr);
-    downloadAnchor.setAttribute('download', `orbit_projects_backup_${new Date().toISOString().slice(0, 10)}.json`);
+    downloadAnchor.setAttribute('download', `orbit_projects_${new Date().toISOString().slice(0, 10)}.json`);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
-    toast.success('Copia de respaldo exportada');
+    toast.success('Configuración exportada');
   };
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
-      {/* HEADER */}
-      <div className="pb-4 border-b border-slate-800">
-        <h1 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-          <Settings className="h-6 w-6 text-slate-400" />
-          Ajustes de {activeProject?.name}
-        </h1>
-        <p className="text-xs text-slate-400 mt-0.5">
-          Configuración de credenciales de conexión y seguridad del proyecto
-        </p>
+      <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
+            <Settings className="h-6 w-6 text-slate-400" />
+            Ajustes de {activeProject.name}
+          </h1>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Configuración de Supabase URL, Anon Key y parámetros de acceso
+          </p>
+        </div>
+        <Button variant="ghost" size="sm" onClick={() => navigate('/')} className="gap-1.5">
+          <ArrowLeft className="h-4 w-4" />
+          Hub
+        </Button>
       </div>
 
-      {/* CREDENTIALS FORM */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-bold text-white">Credenciales de Supabase</CardTitle>
+          <CardTitle className="text-sm font-bold text-white">Conexión a Supabase</CardTitle>
           <CardDescription>
-            Las llaves se almacenan cifradas en este dispositivo mediante Web Crypto AES-256
+            La autenticación se realiza con tu superusuario de Supabase respetando las políticas RLS del proyecto
           </CardDescription>
         </CardHeader>
 
@@ -116,6 +136,7 @@ export default function ProjectSettings() {
             <div>
               <label className="text-xs font-semibold text-slate-300 block mb-1">Supabase URL</label>
               <Input
+                placeholder="https://tuproyecto.supabase.co"
                 value={formData.supabaseUrl}
                 onChange={(e) => setFormData({ ...formData, supabaseUrl: e.target.value })}
                 required
@@ -126,35 +147,41 @@ export default function ProjectSettings() {
               <label className="text-xs font-semibold text-slate-300 block mb-1">Anon Key (Pública)</label>
               <Input
                 type="password"
+                placeholder="eyJhbGciOi..."
                 value={formData.anonKey}
                 onChange={(e) => setFormData({ ...formData, anonKey: e.target.value })}
                 required
               />
             </div>
 
-            <div>
-              <label className="text-xs font-semibold text-slate-300 block mb-1">
-                Service Role Key <span className="text-indigo-400 font-normal">(Recomendada para soporte y bypass RLS)</span>
-              </label>
-              <Input
-                type="password"
-                placeholder="eyJhbGciOi..."
-                value={formData.serviceRoleKey}
-                onChange={(e) => setFormData({ ...formData, serviceRoleKey: e.target.value })}
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-300 block mb-1">
+                  Correo Superusuario sugerido
+                </label>
+                <Input
+                  type="email"
+                  placeholder="soporte@tuapp.com"
+                  value={formData.defaultEmail}
+                  onChange={(e) => setFormData({ ...formData, defaultEmail: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-300 block mb-1">
+                  Tabla de verificación de soporte <span className="text-slate-500 font-normal">(Opcional)</span>
+                </label>
+                <Input
+                  placeholder="ej. soporte_usuarios"
+                  value={formData.authTable}
+                  onChange={(e) => setFormData({ ...formData, authTable: e.target.value })}
+                />
+              </div>
             </div>
 
             <div className="flex items-center justify-between pt-3 border-t border-slate-800">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleTest}
-                loading={testing}
-              >
+              <Button type="button" variant="outline" size="sm" onClick={handleTest} loading={testing}>
                 Probar Conexión
               </Button>
-
               <Button type="submit" variant="primary" size="sm">
                 Guardar Cambios
               </Button>
@@ -163,21 +190,20 @@ export default function ProjectSettings() {
         </CardContent>
       </Card>
 
-      {/* BACKUP & DANGER ZONE */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Card>
           <CardHeader>
             <CardTitle className="text-sm font-bold text-white flex items-center gap-2">
               <Download className="h-4 w-4 text-indigo-400" />
-              Copia de Seguridad
+              Respaldar Proyectos
             </CardTitle>
             <CardDescription>
-              Descarga un archivo JSON con todos los proyectos configurados para respaldar tu bóveda
+              Descarga un archivo JSON con la lista de proyectos configurados
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Button variant="outline" size="sm" onClick={handleExportBackup} className="w-full">
-              Exportar Proyectos JSON
+              Exportar JSON
             </Button>
           </CardContent>
         </Card>
@@ -200,6 +226,7 @@ export default function ProjectSettings() {
               onClick={() => {
                 if (window.confirm(`¿Seguro que deseas desvincular ${activeProject.name}?`)) {
                   deleteProject(activeProject.id);
+                  navigate('/');
                 }
               }}
             >

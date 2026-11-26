@@ -2,73 +2,216 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
 
-import { BiometricAuthProvider, useBiometricAuth } from '@/context/BiometricAuthContext';
-import { ProjectProvider } from '@/context/ProjectContext';
+import { ProjectProvider, useProject } from '@/context/ProjectContext';
+import { ProjectAuthProvider, useProjectAuth } from '@/context/ProjectAuthContext';
 
-import { BiometricLockScreen } from '@/components/layout/BiometricLockScreen';
 import { OrbitLayout } from '@/components/layout/OrbitLayout';
 
 import OrbitHub from '@/pages/OrbitHub';
+import { ProjectLogin } from '@/pages/ProjectLogin';
 import ProjectDashboard from '@/pages/ProjectDashboard';
 import DataExplorer from '@/pages/DataExplorer';
 import AuthUsers from '@/pages/AuthUsers';
 import SqlConsole from '@/pages/SqlConsole';
 import ProjectSettings from '@/pages/ProjectSettings';
 
-function AppContent() {
-  const { isLocked, loading } = useBiometricAuth();
+// Zenda Module
+import ZendaDashboard from '@/modules/zenda/ZendaDashboard';
+import ZendaOrganizaciones from '@/modules/zenda/ZendaOrganizaciones';
+import ZendaFacturacion from '@/modules/zenda/ZendaFacturacion';
+import ZendaAdministradores from '@/modules/zenda/ZendaAdministradores';
+import ZendaUsuarios from '@/modules/zenda/ZendaUsuarios';
+import ZendaAuditoria from '@/modules/zenda/ZendaAuditoria';
+
+// Tenderito Module
+import TenderitoDashboard from '@/modules/tenderito/TenderitoDashboard';
+import TenderitoTenderos from '@/modules/tenderito/TenderitoTenderos';
+import TenderitoClientes from '@/modules/tenderito/TenderitoClientes';
+import TenderitoCuentas from '@/modules/tenderito/TenderitoCuentas';
+import TenderitoSuscripciones from '@/modules/tenderito/TenderitoSuscripciones';
+
+function ProjectProtectedRoute({ children }) {
+  const { activeProject } = useProject();
+  const { isAuthenticated, loading } = useProjectAuth();
+
+  if (!activeProject) {
+    return <Navigate to="/" replace />;
+  }
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400">
+      <div className="min-h-[60vh] flex items-center justify-center text-slate-400">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-          <span className="text-xs font-mono">Iniciando bóveda de Orbit...</span>
+          <div className="h-9 w-9 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+          <span className="text-xs font-mono">
+            Verificando sesión RLS en {activeProject.name}...
+          </span>
         </div>
       </div>
     );
   }
 
-  if (isLocked) {
-    return <BiometricLockScreen />;
+  if (!isAuthenticated) {
+    return <ProjectLogin />;
   }
 
-  return (
-    <ProjectProvider>
-      <Routes>
-        <Route path="/" element={<OrbitLayout />}>
-          <Route index element={<OrbitHub />} />
-          <Route path="dashboard" element={<ProjectDashboard />} />
-          <Route path="explorer" element={<DataExplorer />} />
-          <Route path="users" element={<AuthUsers />} />
-          <Route path="sql" element={<SqlConsole />} />
-          <Route path="settings" element={<ProjectSettings />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Route>
-      </Routes>
-    </ProjectProvider>
-  );
+  return children;
 }
 
 export default function App() {
   return (
     <BrowserRouter>
-      <BiometricAuthProvider>
-        <AppContent />
-        <Toaster
-          position="top-right"
-          theme="dark"
-          closeButton
-          richColors
-          toastOptions={{
-            style: {
-              background: '#0f172a',
-              border: '1px solid #1e293b',
-              color: '#f8fafc',
-            },
-          }}
-        />
-      </BiometricAuthProvider>
+      <ProjectProvider>
+        <ProjectAuthProvider>
+          <Routes>
+            <Route path="/" element={<OrbitLayout />}>
+              <Route index element={<OrbitHub />} />
+              <Route path="settings" element={<ProjectSettings />} />
+
+              {/* Generic Workspace */}
+              <Route
+                path="dashboard"
+                element={
+                  <ProjectProtectedRoute>
+                    <ProjectDashboard />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="explorer"
+                element={
+                  <ProjectProtectedRoute>
+                    <DataExplorer />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="users"
+                element={
+                  <ProjectProtectedRoute>
+                    <AuthUsers />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="sql"
+                element={
+                  <ProjectProtectedRoute>
+                    <SqlConsole />
+                  </ProjectProtectedRoute>
+                }
+              />
+
+              {/* Zenda Workspace */}
+              <Route
+                path="zenda"
+                element={
+                  <ProjectProtectedRoute>
+                    <ZendaDashboard />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="zenda/organizaciones"
+                element={
+                  <ProjectProtectedRoute>
+                    <ZendaOrganizaciones />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="zenda/facturacion"
+                element={
+                  <ProjectProtectedRoute>
+                    <ZendaFacturacion />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="zenda/administradores"
+                element={
+                  <ProjectProtectedRoute>
+                    <ZendaAdministradores />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="zenda/usuarios"
+                element={
+                  <ProjectProtectedRoute>
+                    <ZendaUsuarios />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="zenda/auditoria"
+                element={
+                  <ProjectProtectedRoute>
+                    <ZendaAuditoria />
+                  </ProjectProtectedRoute>
+                }
+              />
+
+              {/* Tenderito Workspace */}
+              <Route
+                path="tenderito"
+                element={
+                  <ProjectProtectedRoute>
+                    <TenderitoDashboard />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="tenderito/tenderos"
+                element={
+                  <ProjectProtectedRoute>
+                    <TenderitoTenderos />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="tenderito/clientes"
+                element={
+                  <ProjectProtectedRoute>
+                    <TenderitoClientes />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="tenderito/cuentas"
+                element={
+                  <ProjectProtectedRoute>
+                    <TenderitoCuentas />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="tenderito/suscripciones"
+                element={
+                  <ProjectProtectedRoute>
+                    <TenderitoSuscripciones />
+                  </ProjectProtectedRoute>
+                }
+              />
+
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+          <Toaster
+            position="top-right"
+            theme="dark"
+            closeButton
+            richColors
+            toastOptions={{
+              style: {
+                background: '#0f172a',
+                border: '1px solid #1e293b',
+                color: '#f8fafc',
+              },
+            }}
+          />
+        </ProjectAuthProvider>
+      </ProjectProvider>
     </BrowserRouter>
   );
 }

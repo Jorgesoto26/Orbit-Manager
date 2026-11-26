@@ -1,87 +1,132 @@
-import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
+import React, { createContext, useContext, useState, useMemo, useRef, useCallback } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { useBiometricAuth } from '@/context/BiometricAuthContext';
+import { DEFAULT_PROJECT_TEMPLATES } from '@/lib/projectRegistry';
 import { toast } from 'sonner';
+
+const PROJECTS_STORAGE_KEY = 'orbit_projects_v2';
+const ACTIVE_PROJECT_STORAGE_KEY = 'orbit_active_project_id';
 
 const ProjectContext = createContext(null);
 
+function loadInitialProjects() {
+  try {
+    const raw = localStorage.getItem(PROJECTS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    console.warn('Error leyendo proyectos de localStorage:', e);
+  }
+  localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(DEFAULT_PROJECT_TEMPLATES));
+  return DEFAULT_PROJECT_TEMPLATES;
+}
+
 export function ProjectProvider({ children }) {
-  const { decryptedProjects, persistProjects, isLocked } = useBiometricAuth();
+  const [projects, setProjects] = useState(loadInitialProjects);
   const [activeProjectId, setActiveProjectId] = useState(() => {
-    return localStorage.getItem('orbit_active_project_id') || 'zenda';
+    return localStorage.getItem(ACTIVE_PROJECT_STORAGE_KEY) || null;
   });
 
-  // Keep track of active project metadata
-  const activeProject = useMemo(() => {
-    if (!decryptedProjects || decryptedProjects.length === 0) return null;
-    return decryptedProjects.find(p => p.id === activeProjectId) || decryptedProjects[0];
-  }, [decryptedProjects, activeProjectId]);
+  // Cache of Supabase client instances per project + credentials signature
+  const clientsCacheRef = useRef(new Map());
 
-  // Dynamically initialize the active Supabase client
+  const activeProject = useMemo(() => {
+    if (!activeProjectId) return null;
+    return projects.find((p) => p.id === activeProjectId) || null;
+  }, [projects, activeProjectId]);
+
   const supabaseClient = useMemo(() => {
     if (!activeProject || !activeProject.supabaseUrl || !activeProject.anonKey) {
       return null;
     }
 
+    const url = activeProject.supabaseUrl.trim();
+    const key = activeProject.anonKey.trim();
+    const cacheKey = `${activeProject.id}::${url}::${key}`;
+
+    if (clientsCacheRef.current.has(cacheKey)) {
+      return clientsCacheRef.current.get(cacheKey);
+    }
+
     try {
-      // If serviceRoleKey is configured, use it for superadmin privileges
-      const keyToUse = activeProject.serviceRoleKey?.trim() || activeProject.anonKey?.trim();
-      return createClient(activeProject.supabaseUrl.trim(), keyToUse, {
+      const client = createClient(url, key, {
         auth: {
-          persistSession: false, // Prevents session collision across different projects
-          autoRefreshToken: false,
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: false,
+          storageKey: `orbit-supabase-auth-${activeProject.id}`,
         },
       });
+      clientsCacheRef.current.set(cacheKey, client);
+      return client;
     } catch (err) {
       console.error(`Error inicializando Supabase para ${activeProject.name}:`, err);
       return null;
     }
   }, [activeProject]);
 
-  // Switch to another project
-  const selectProject = (id) => {
+  const persistProjects = useCallback((newList) => {
+    setProjects(newList);
+    localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(newList));
+  }, []);
+
+  const selectProject = useCallback((id) => {
     setActiveProjectId(id);
-    localStorage.setItem('orbit_active_project_id', id);
-  };
-
-  // Update or Add a project
-  const saveProject = async (projectData) => {
-    const list = [...decryptedProjects];
-    const index = list.findIndex(p => p.id === projectData.id);
-
-    if (index >= 0) {
-      list[index] = { ...list[index], ...projectData };
-      toast.success(`Proyecto "${projectData.name}" actualizado`);
+    if (id) {
+      localStorage.setItem(ACTIVE_PROJECT_STORAGE_KEY, id);
     } else {
-      list.push({
-        ...projectData,
-        id: projectData.id || projectData.name.toLowerCase().replace(/\s+/g, '-'),
-      });
-      toast.success(`Proyecto "${projectData.name}" agregado a Orbit`);
+      localStorage.removeItem(ACTIVE_PROJECT_STORAGE_KEY);
     }
+  }, []);
 
-    await persistProjects(list);
-  };
+  const saveProject = useCallback(
+    async (projectData) => {
+      const list = [...projects];
+      const index = list.findIndex((p) => p.id === projectData.id);
 
-  // Delete a project connection
-  const deleteProject = async (id) => {
-    const list = decryptedProjects.filter(p => p.id !== id);
-    await persistProjects(list);
-    if (activeProjectId === id && list.length > 0) {
-      selectProject(list[0].id);
-    }
-    toast.success('Conexión de proyecto eliminada');
-  };
+      if (index >= 0) {
+        list[index] = { ...list[index], ...projectData };
+        toast.success(`Proyecto "${projectData.name}" actualizado`);
+      } else {
+        list.push({
+          ...projectData,
+          id:
+            projectData.id ||
+            projectData.name
+              .toLowerCase()
+              .replace(/\s+/g, '-')
+              .replace(/[^a-z0-9-]/g, ''),
+        });
+        toast.success(`Proyecto "${projectData.name}" agregado a Orbit`);
+      }
 
-  // Test connection to any Supabase instance
-  const testProjectConnection = async (url, key) => {
-    if (!url || !key) return { success: false, error: 'URL y Key requeridos' };
+      persistProjects(list);
+    },
+    [projects, persistProjects]
+  );
+
+  const deleteProject = useCallback(
+    async (id) => {
+      const list = projects.filter((p) => p.id !== id);
+      persistProjects(list);
+      if (activeProjectId === id) {
+        selectProject(null);
+      }
+      toast.success('Conexión de proyecto eliminada');
+    },
+    [projects, activeProjectId, persistProjects, selectProject]
+  );
+
+  const testProjectConnection = useCallback(async (url, key) => {
+    if (!url || !key) return { success: false, error: 'URL y Anon Key requeridos' };
     try {
       const testClient = createClient(url.trim(), key.trim(), {
         auth: { persistSession: false },
       });
-      // Ping check via health request or quick metadata call
-      const { data, error } = await testClient.auth.getSession();
+      const { error } = await testClient.auth.getSession();
       if (error && error.status !== 400 && error.status !== 401) {
         return { success: false, error: error.message };
       }
@@ -89,12 +134,12 @@ export function ProjectProvider({ children }) {
     } catch (err) {
       return { success: false, error: err.message };
     }
-  };
+  }, []);
 
   return (
     <ProjectContext.Provider
       value={{
-        projects: decryptedProjects,
+        projects,
         activeProject,
         activeProjectId,
         supabaseClient,

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProject } from '@/context/ProjectContext';
-import { useBiometricAuth } from '@/context/BiometricAuthContext';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -12,32 +11,32 @@ import {
   Newspaper,
   Plus,
   ArrowRight,
-  Database,
-  Users,
   ShieldCheck,
   Server,
-  Activity,
   Layers,
   Sparkles,
-  Lock,
-  ExternalLink,
 } from 'lucide-react';
 
 const ICONS_MAP = {
-  Building2: Building2,
-  Store: Store,
-  Newspaper: Newspaper,
+  Building2,
+  Store,
+  Newspaper,
 };
 
 export default function OrbitHub() {
   const navigate = useNavigate();
   const { projects, activeProjectId, selectProject } = useProject();
-  const { hasBiometrics, isBiometricSupported } = useBiometricAuth();
   const [modalOpen, setModalOpen] = useState(false);
 
-  const handleEnterProject = (projId) => {
-    selectProject(projId);
-    navigate('/dashboard');
+  const handleEnterProject = (proj) => {
+    selectProject(proj.id);
+    if (proj.workspaceType === 'zenda') {
+      navigate('/zenda');
+    } else if (proj.workspaceType === 'tenderito') {
+      navigate('/tenderito');
+    } else {
+      navigate('/dashboard');
+    }
   };
 
   return (
@@ -52,19 +51,17 @@ export default function OrbitHub() {
               <span>Centro de Control Multiapp</span>
             </div>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight">
-              Bienvenido a Orbit Hub
+              Orbit Manager Hub
             </h1>
             <p className="text-sm text-slate-400 max-w-xl">
-              Selecciona una aplicación para gestionar sus usuarios, bases de datos Supabase, facturación y soporte técnico en tiempo real.
+              Elige un proyecto para autenticarte con su superusuario de Supabase y operar sus módulos específicos respetando sus políticas RLS.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700/80 text-xs text-slate-300">
               <ShieldCheck className="h-4 w-4 text-emerald-400" />
-              <span>
-                {hasBiometrics ? 'Biometría Activa' : 'Bóveda Cifrada'}
-              </span>
+              <span>Auth RLS por Proyecto</span>
             </div>
             <Button
               variant="primary"
@@ -79,37 +76,15 @@ export default function OrbitHub() {
         </div>
       </div>
 
-      {/* METRIC STRIP */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
-          <span className="text-[11px] font-medium text-slate-400 block uppercase tracking-wider">Apps Registradas</span>
-          <span className="text-xl sm:text-2xl font-black text-white mt-1 block">{projects.length}</span>
-        </div>
-        <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
-          <span className="text-[11px] font-medium text-slate-400 block uppercase tracking-wider">Conectadas a Supabase</span>
-          <span className="text-xl sm:text-2xl font-black text-emerald-400 mt-1 block">
-            {projects.filter(p => !!p.supabaseUrl).length}
-          </span>
-        </div>
-        <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
-          <span className="text-[11px] font-medium text-slate-400 block uppercase tracking-wider">Seguridad Local</span>
-          <span className="text-xl sm:text-2xl font-black text-indigo-400 mt-1 block">AES-256</span>
-        </div>
-        <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
-          <span className="text-[11px] font-medium text-slate-400 block uppercase tracking-wider">Modo PWA</span>
-          <span className="text-xl sm:text-2xl font-black text-cyan-400 mt-1 block">Instalable</span>
-        </div>
-      </div>
-
       {/* APPLICATIONS GRID */}
       <div>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
             <Layers className="h-5 w-5 text-indigo-400" />
-            Tus Aplicaciones
+            Ecosistema de Aplicaciones
           </h2>
           <span className="text-xs text-slate-400">
-            Haz clic en cualquier app para iniciar sesión de manager
+            Sesiones independientes por base de datos
           </span>
         </div>
 
@@ -117,7 +92,7 @@ export default function OrbitHub() {
           {projects.map((proj) => {
             const IconComp = ICONS_MAP[proj.icon] || Server;
             const isCurrent = proj.id === activeProjectId;
-            const isConfigured = !!proj.supabaseUrl;
+            const isConfigured = !!proj.supabaseUrl && !!proj.anonKey;
 
             return (
               <Card
@@ -126,7 +101,6 @@ export default function OrbitHub() {
                   isCurrent ? 'ring-2 ring-indigo-500/50 border-indigo-500/40 bg-slate-900/80' : ''
                 }`}
               >
-                {/* Accent Top Border */}
                 <div
                   className="h-1.5 w-full absolute top-0 left-0"
                   style={{ backgroundColor: proj.color || '#6366f1' }}
@@ -147,7 +121,7 @@ export default function OrbitHub() {
                     <div className="flex flex-col items-end gap-1">
                       {isCurrent && (
                         <Badge variant="default" className="text-[10px]">
-                          Activo en barra
+                          Seleccionado
                         </Badge>
                       )}
                       <Badge variant="secondary" className="text-[10px]">
@@ -169,21 +143,29 @@ export default function OrbitHub() {
                 <CardContent className="space-y-3">
                   <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 text-xs space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-400">Estado Conexión</span>
+                      <span className="text-slate-400">Conexión Supabase</span>
                       {isConfigured ? (
                         <span className="flex items-center gap-1.5 text-emerald-400 font-medium">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                          Conectado
+                          Listo
                         </span>
                       ) : (
-                        <span className="text-amber-400">Requiere configuración</span>
+                        <span className="text-amber-400">Pendiente URL/Key</span>
                       )}
                     </div>
                     {isConfigured && (
                       <div className="flex items-center justify-between text-[11px] font-mono text-slate-500">
                         <span>Host</span>
-                        <span className="truncate max-w-[140px]">
+                        <span className="truncate max-w-[150px]">
                           {proj.supabaseUrl.replace('https://', '')}
+                        </span>
+                      </div>
+                    )}
+                    {proj.defaultEmail && (
+                      <div className="flex items-center justify-between text-[11px] text-slate-400">
+                        <span>Superusuario</span>
+                        <span className="font-mono text-indigo-300 truncate max-w-[150px]">
+                          {proj.defaultEmail}
                         </span>
                       </div>
                     )}
@@ -200,14 +182,14 @@ export default function OrbitHub() {
                       navigate('/settings');
                     }}
                   >
-                    Credenciales
+                    Configurar
                   </Button>
 
                   <Button
                     variant={isCurrent ? 'primary' : 'default'}
                     size="sm"
                     className="gap-2 text-xs font-semibold"
-                    onClick={() => handleEnterProject(proj.id)}
+                    onClick={() => handleEnterProject(proj)}
                   >
                     <span>Ingresar</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -229,13 +211,17 @@ export default function OrbitHub() {
               Conectar Otra Aplicación
             </h3>
             <p className="text-xs text-slate-500 mt-1 max-w-xs">
-              Añade un nuevo proyecto de Supabase en 30 segundos
+              Añade un nuevo proyecto de Supabase en segundos
             </p>
           </div>
         </div>
       </div>
 
-      <ProjectSwitcherModal isOpen={modalOpen} onClose={() => setModalOpen(false)} />
+      <ProjectSwitcherModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        onNavigate={(path) => navigate(path)}
+      />
     </div>
   );
 }

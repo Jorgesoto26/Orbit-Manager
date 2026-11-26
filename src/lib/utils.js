@@ -5,6 +5,15 @@ export function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
 
+export function formatCurrency(amount) {
+  if (amount === null || amount === undefined || isNaN(amount)) return '$ 0';
+  return new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
 export function formatDate(dateString) {
   if (!dateString) return '—';
   try {

@@ -4,32 +4,26 @@ import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
-import {
-  Building2,
-  Store,
-  Newspaper,
-  Plus,
-  Check,
-  ExternalLink,
-  Trash2,
-  KeyRound,
-  ShieldAlert,
-  Server,
-} from 'lucide-react';
+import { Building2, Store, Newspaper, Plus, Check, Server } from 'lucide-react';
 import { toast } from 'sonner';
 
 const ICONS_MAP = {
-  Building2: Building2,
-  Store: Store,
-  Newspaper: Newspaper,
+  Building2,
+  Store,
+  Newspaper,
 };
 
-export function ProjectSwitcherModal({ isOpen, onClose }) {
-  const { projects, activeProjectId, selectProject, saveProject, deleteProject, testProjectConnection } = useProject();
+function getDefaultRouteForProject(proj) {
+  if (proj.workspaceType === 'zenda') return '/zenda';
+  if (proj.workspaceType === 'tenderito') return '/tenderito';
+  return '/dashboard';
+}
+
+export function ProjectSwitcherModal({ isOpen, onClose, onNavigate }) {
+  const { projects, activeProjectId, selectProject, saveProject, testProjectConnection } = useProject();
   const [showAddForm, setShowAddForm] = useState(false);
   const [testing, setTesting] = useState(false);
 
-  // Form state for adding new project
   const [formData, setFormData] = useState({
     name: '',
     tagline: '',
@@ -37,13 +31,16 @@ export function ProjectSwitcherModal({ isOpen, onClose }) {
     color: '#6366f1',
     supabaseUrl: '',
     anonKey: '',
-    serviceRoleKey: '',
+    defaultEmail: '',
+    workspaceType: 'generic',
   });
 
-  const handleSelect = (id) => {
-    selectProject(id);
+  const handleSelect = (proj) => {
+    selectProject(proj.id);
     onClose();
-    toast.success(`Cambiado a proyecto activo`);
+    if (onNavigate) {
+      onNavigate(getDefaultRouteForProject(proj));
+    }
   };
 
   const handleTestConnection = async () => {
@@ -63,37 +60,36 @@ export function ProjectSwitcherModal({ isOpen, onClose }) {
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    if (!formData.name.trim()) {
-      toast.error('El nombre es obligatorio');
-      return;
-    }
-    if (!formData.supabaseUrl.trim()) {
-      toast.error('La URL de Supabase es obligatoria');
+    if (!formData.name.trim() || !formData.supabaseUrl.trim() || !formData.anonKey.trim()) {
+      toast.error('Nombre, URL y Anon Key son obligatorios');
       return;
     }
 
+    const id = formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
     const newProject = {
       ...formData,
-      id: formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
-      modules: ['overview', 'users', 'explorer', 'sql'],
+      id,
       favorite: true,
     };
 
     await saveProject(newProject);
-    selectProject(newProject.id);
+    selectProject(id);
     setShowAddForm(false);
     onClose();
+    if (onNavigate) {
+      onNavigate(getDefaultRouteForProject(newProject));
+    }
   };
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={showAddForm ? 'Conectar Nuevo Proyecto Supabase' : 'Seleccionar Aplicación'}
+      title={showAddForm ? 'Conectar Nuevo Proyecto Supabase' : 'Cambiar de Proyecto'}
       description={
         showAddForm
-          ? 'Registra las credenciales de tu app para administrarla desde Orbit'
-          : 'Cambia de base de datos o administra tus conexiones activas'
+          ? 'Registra la URL y Anon Key de tu proyecto para iniciar sesión con su superusuario'
+          : 'Elige la base de datos que deseas administrar'
       }
       maxWidth="max-w-xl"
     >
@@ -107,7 +103,7 @@ export function ProjectSwitcherModal({ isOpen, onClose }) {
               return (
                 <div
                   key={proj.id}
-                  onClick={() => handleSelect(proj.id)}
+                  onClick={() => handleSelect(proj)}
                   className={`group flex items-center justify-between p-3.5 rounded-2xl border transition-all cursor-pointer ${
                     isActive
                       ? 'bg-indigo-600/10 border-indigo-500/40 text-white shadow-sm'
@@ -117,7 +113,10 @@ export function ProjectSwitcherModal({ isOpen, onClose }) {
                   <div className="flex items-center gap-3.5 min-w-0">
                     <div
                       className="h-11 w-11 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
-                      style={{ backgroundColor: `${proj.color || '#6366f1'}20`, color: proj.color || '#6366f1' }}
+                      style={{
+                        backgroundColor: `${proj.color || '#6366f1'}20`,
+                        color: proj.color || '#6366f1',
+                      }}
                     >
                       <IconComp className="h-6 w-6" />
                     </div>
@@ -137,12 +136,12 @@ export function ProjectSwitcherModal({ isOpen, onClose }) {
                   <div className="flex items-center gap-2 shrink-0">
                     {proj.supabaseUrl ? (
                       <span className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-mono bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                        Conectado
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                        Configurado
                       </span>
                     ) : (
                       <span className="text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg">
-                        Sin credenciales
+                        Sin URL/Key
                       </span>
                     )}
                     {isActive && <Check className="h-5 w-5 text-indigo-400 shrink-0" />}
@@ -164,18 +163,17 @@ export function ProjectSwitcherModal({ isOpen, onClose }) {
               Conectar otra App
             </Button>
             <span className="text-xs text-slate-500 font-mono">
-              {projects.length} {projects.length === 1 ? 'proyecto' : 'proyectos'} registrados
+              {projects.length} proyectos
             </span>
           </div>
         </div>
       ) : (
-        // ADD NEW PROJECT FORM
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-semibold text-slate-300 block mb-1">Nombre de la App</label>
               <Input
-                placeholder="Ej. Tenderito"
+                placeholder="Ej. Mi Nueva App"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 required
@@ -194,7 +192,7 @@ export function ProjectSwitcherModal({ isOpen, onClose }) {
           <div>
             <label className="text-xs font-semibold text-slate-300 block mb-1">Descripción / Tagline</label>
             <Input
-              placeholder="Ej. Plataforma de pedidos y catálogo para tenderos"
+              placeholder="Ej. Gestión de pedidos y clientes"
               value={formData.tagline}
               onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
             />
@@ -223,38 +221,27 @@ export function ProjectSwitcherModal({ isOpen, onClose }) {
 
           <div>
             <label className="text-xs font-semibold text-slate-300 block mb-1">
-              Service Role Key <span className="text-slate-500 font-normal">(Opcional, para bypass RLS y soporte)</span>
+              Correo de Superusuario por defecto <span className="text-slate-500 font-normal">(Opcional)</span>
             </label>
             <Input
-              type="password"
-              placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6... (se guarda cifrada)"
-              value={formData.serviceRoleKey}
-              onChange={(e) => setFormData({ ...formData, serviceRoleKey: e.target.value })}
+              type="email"
+              placeholder="soporte@miapp.com"
+              value={formData.defaultEmail}
+              onChange={(e) => setFormData({ ...formData, defaultEmail: e.target.value })}
             />
           </div>
 
           <div className="flex items-center justify-between pt-3 border-t border-slate-800">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowAddForm(false)}
-            >
+            <Button type="button" variant="ghost" size="sm" onClick={() => setShowAddForm(false)}>
               Cancelar
             </Button>
 
             <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleTestConnection}
-                loading={testing}
-              >
+              <Button type="button" variant="outline" size="sm" onClick={handleTestConnection} loading={testing}>
                 Probar Conexión
               </Button>
               <Button type="submit" variant="primary" size="sm">
-                Guardar y Conectar
+                Guardar y Entrar
               </Button>
             </div>
           </div>
