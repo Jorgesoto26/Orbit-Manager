@@ -1,0 +1,18 @@
+{
+  "name": "Orbit Manager",
+  "short_name": "Orbit",
+  "description": "Centro de Control Multiapp — Administra Zenda, Tenderito y todas tus apps Supabase desde un solo lugar",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#0f172a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
