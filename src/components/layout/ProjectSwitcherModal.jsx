@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { Building2, Store, Newspaper, Plus, Check, Server } from 'lucide-react';
+import { resolveBrandTheme } from '@/lib/brandThemes';
 import { toast } from 'sonner';
 
 const ICONS_MAP = {
@@ -99,6 +100,8 @@ export function ProjectSwitcherModal({ isOpen, onClose, onNavigate }) {
             {projects.map((proj) => {
               const isActive = proj.id === activeProjectId;
               const IconComp = ICONS_MAP[proj.icon] || Server;
+              const theme = resolveBrandTheme(proj);
+              const logoSrc = proj.logo || theme.logo;
 
               return (
                 <div
@@ -106,20 +109,30 @@ export function ProjectSwitcherModal({ isOpen, onClose, onNavigate }) {
                   onClick={() => handleSelect(proj)}
                   className={`group flex items-center justify-between p-3.5 rounded-2xl border transition-all cursor-pointer ${
                     isActive
-                      ? 'bg-indigo-600/10 border-indigo-500/40 text-white shadow-sm'
+                      ? 'bg-slate-800/80 text-white shadow-sm'
                       : 'bg-slate-800/40 border-slate-800/80 hover:bg-slate-800/70 text-slate-300'
                   }`}
+                  style={isActive ? { borderColor: theme.primary } : undefined}
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div
-                      className="h-11 w-11 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
-                      style={{
-                        backgroundColor: `${proj.color || '#6366f1'}20`,
-                        color: proj.color || '#6366f1',
-                      }}
-                    >
-                      <IconComp className="h-6 w-6" />
-                    </div>
+                    {logoSrc ? (
+                      <div
+                        className="h-11 w-11 rounded-xl overflow-hidden flex items-center justify-center shrink-0 shadow-sm bg-slate-900 border"
+                        style={{ borderColor: theme.border }}
+                      >
+                        <img src={logoSrc} alt={proj.name} className="h-full w-full object-cover" />
+                      </div>
+                    ) : (
+                      <div
+                        className="h-11 w-11 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
+                        style={{
+                          backgroundColor: `${theme.primary}20`,
+                          color: theme.primary,
+                        }}
+                      >
+                        <IconComp className="h-6 w-6" />
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-sm text-white truncate">{proj.name}</span>

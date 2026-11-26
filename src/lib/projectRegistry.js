@@ -8,7 +8,8 @@ export const DEFAULT_PROJECT_TEMPLATES = [
     id: 'zenda',
     name: 'Zenda',
     tagline: 'Administración Central, Organizaciones, Cajas y Facturación',
-    color: '#3b82f6', // Blue
+    color: '#EE272D', // Official Zenda Scarlet
+    logo: '/brands/zenda.png',
     icon: 'Building2',
     category: 'Fintech / ERP',
     supabaseUrl: 'https://gwpwntdwogxzmtegaaom.supabase.co',
@@ -22,7 +23,8 @@ export const DEFAULT_PROJECT_TEMPLATES = [
     id: 'tenderito',
     name: 'Tenderito',
     tagline: 'Gestión de Tenderos, Clientes, Cuentas, Publicidad y Suscripciones',
-    color: '#10b981', // Emerald
+    color: '#FF6B00', // Official Tenderito Warm Orange
+    logo: '/brands/tenderito.png',
     icon: 'Store',
     category: 'Retail / B2C',
     supabaseUrl: '',
@@ -36,7 +38,8 @@ export const DEFAULT_PROJECT_TEMPLATES = [
     id: 'al-dia-colombia',
     name: 'Al Día Colombia',
     tagline: 'Plataforma Digital de Noticias y Suscriptores',
-    color: '#f59e0b', // Amber
+    color: '#3B82F6', // Official Al Día Colombia Electric Blue
+    logo: '/brands/al-dia-colombia.png',
     icon: 'Newspaper',
     category: 'Medios / Media',
     supabaseUrl: '',

@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useMemo, useRef, useCallback } from 'react';
+import React, { createContext, useContext, useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { DEFAULT_PROJECT_TEMPLATES } from '@/lib/projectRegistry';
+import { resolveBrandTheme } from '@/lib/brandThemes';
 import { toast } from 'sonner';
 
 const PROJECTS_STORAGE_KEY = 'orbit_projects_v2';
@@ -14,7 +15,17 @@ function loadInitialProjects() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+        // Hydrate official logos and brand colors for built-in templates if missing
+        const templatesById = Object.fromEntries(DEFAULT_PROJECT_TEMPLATES.map((t) => [t.id, t]));
+        return parsed.map((proj) => {
+          const tpl = templatesById[proj.id];
+          if (!tpl) return proj;
+          return {
+            ...proj,
+            logo: proj.logo || tpl.logo,
+            color: proj.logo ? proj.color : tpl.color,
+          };
+        });
       }
     }
   } catch (e) {
@@ -37,6 +48,21 @@ export function ProjectProvider({ children }) {
     if (!activeProjectId) return null;
     return projects.find((p) => p.id === activeProjectId) || null;
   }, [projects, activeProjectId]);
+
+  const brandTheme = useMemo(() => resolveBrandTheme(activeProject), [activeProject]);
+
+  // Apply active app's brand theme to document root
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.brand = brandTheme.key;
+    root.style.setProperty('--brand-primary', brandTheme.primary);
+    root.style.setProperty('--brand-primary-hover', brandTheme.primaryHover);
+    root.style.setProperty('--brand-accent', brandTheme.accent);
+    root.style.setProperty('--brand-bg', brandTheme.bg);
+    root.style.setProperty('--brand-surface', brandTheme.surface);
+    root.style.setProperty('--brand-border', brandTheme.border);
+    root.style.setProperty('--brand-glow', brandTheme.glow);
+  }, [brandTheme]);
 
   const supabaseClient = useMemo(() => {
     if (!activeProject || !activeProject.supabaseUrl || !activeProject.anonKey) {
@@ -142,6 +168,7 @@ export function ProjectProvider({ children }) {
         projects,
         activeProject,
         activeProjectId,
+        brandTheme,
         supabaseClient,
         selectProject,
         saveProject,
@@ -154,4 +181,10 @@ export function ProjectProvider({ children }) {
   );
 }
 
-export const useProject = () => useContext(ProjectContext);
+export const useProject = () => {
+  const ctx = useContext(ProjectContext);
+  if (!ctx) {
+    throw new Error('useProject debe usarse dentro de un ProjectProvider');
+  }
+  return ctx;
+};

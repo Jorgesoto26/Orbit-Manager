@@ -4,7 +4,7 @@ import { useProject } from '@/context/ProjectContext';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { Store, UserCheck, CreditCard, Megaphone, RefreshCw, ArrowRight } from 'lucide-react';
+import { Store, UserCheck, CreditCard, Megaphone, RefreshCw, ArrowRight, DollarSign } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -17,6 +17,8 @@ export default function TenderitoDashboard() {
     customersCount: 0,
     creditsPendingCount: 0,
     carteraPendiente: 0,
+    subscriptionRevenue: 0,
+    subscriptionMonthRevenue: 0,
     plans: { free: 0, basic: 0, pro: 0 },
   });
 
@@ -24,20 +26,37 @@ export default function TenderitoDashboard() {
     if (!supabaseClient) return;
     setLoading(true);
     try {
-      const [storesRes, custRes, creditsRes] = await Promise.all([
+      const [storesRes, custRes, creditsRes, subPayRes] = await Promise.all([
         supabaseClient.from('stores').select('id, subscription_plan'),
         supabaseClient.from('customers').select('id', { count: 'exact', head: true }),
         supabaseClient.from('credits').select('id, amount, status').in('status', ['pending', 'partially_paid']),
+        supabaseClient.from('subscription_payments').select('amount_paid, paid_at'),
       ]);
 
       const stores = storesRes.data || [];
       const credits = creditsRes.data || [];
+      const subPayments = !subPayRes.error && subPayRes.data ? subPayRes.data : [];
+      const now = new Date();
+      let subTotal = 0;
+      let subMonth = 0;
+      for (const p of subPayments) {
+        const amt = Number(p.amount_paid) || 0;
+        subTotal += amt;
+        if (p.paid_at) {
+          const d = new Date(p.paid_at);
+          if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) {
+            subMonth += amt;
+          }
+        }
+      }
 
       setStats({
         storesCount: stores.length,
         customersCount: custRes.count || 0,
         creditsPendingCount: credits.length,
         carteraPendiente: credits.reduce((sum, c) => sum + (Number(c.amount) || 0), 0),
+        subscriptionRevenue: subTotal,
+        subscriptionMonthRevenue: subMonth,
         plans: {
           free: stores.filter((s) => (s.subscription_plan || 'free') === 'free').length,
           basic: stores.filter((s) => s.subscription_plan === 'basic').length,
@@ -75,7 +94,7 @@ export default function TenderitoDashboard() {
       </div>
 
       {/* KPI GRID */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         <Card className="cursor-pointer hover:border-emerald-500/40" onClick={() => navigate('/tenderito/tenderos')}>
           <CardHeader className="pb-2">
             <span className="text-xs text-slate-400 font-medium">Tenderos / Tiendas</span>
@@ -118,6 +137,21 @@ export default function TenderitoDashboard() {
           </CardHeader>
           <CardContent className="text-[11px] text-slate-400">
             Monto total de cuentas activas
+          </CardContent>
+        </Card>
+
+        <Card className="cursor-pointer hover:border-emerald-500/40 col-span-2 lg:col-span-1" onClick={() => navigate('/tenderito/suscripciones')}>
+          <CardHeader className="pb-2">
+            <span className="text-xs text-slate-400 font-medium flex items-center gap-1">
+              <DollarSign className="h-3.5 w-3.5 text-emerald-400" />
+              Ingresos Suscripciones
+            </span>
+            <CardTitle className="text-xl sm:text-2xl font-black text-emerald-400">
+              {formatCurrency(stats.subscriptionRevenue)}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-[11px] text-slate-400">
+            Este mes: <span className="text-slate-200 font-semibold">{formatCurrency(stats.subscriptionMonthRevenue)}</span>
           </CardContent>
         </Card>
       </div>
@@ -167,7 +201,7 @@ export default function TenderitoDashboard() {
             </div>
             <div>
               <CardTitle className="text-sm">Suscripciones & Config</CardTitle>
-              <p className="text-xs text-slate-400">Planes, estados y app_config</p>
+              <p className="text-xs text-slate-400">Planes, parámetros e ingresos</p>
             </div>
           </CardHeader>
         </Card>

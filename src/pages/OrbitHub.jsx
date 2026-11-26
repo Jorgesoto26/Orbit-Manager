@@ -5,6 +5,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ProjectSwitcherModal } from '@/components/layout/ProjectSwitcherModal';
+import { resolveBrandTheme } from '@/lib/brandThemes';
 import {
   Building2,
   Store,
@@ -91,32 +92,48 @@ export default function OrbitHub() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
           {projects.map((proj) => {
             const IconComp = ICONS_MAP[proj.icon] || Server;
+            const theme = resolveBrandTheme(proj);
+            const logoSrc = proj.logo || theme.logo;
             const isCurrent = proj.id === activeProjectId;
             const isConfigured = !!proj.supabaseUrl && !!proj.anonKey;
 
             return (
               <Card
                 key={proj.id}
-                className={`relative overflow-hidden transition-all duration-200 hover:border-indigo-500/50 hover:shadow-2xl group flex flex-col justify-between ${
-                  isCurrent ? 'ring-2 ring-indigo-500/50 border-indigo-500/40 bg-slate-900/80' : ''
-                }`}
+                className="relative overflow-hidden transition-all duration-200 hover:shadow-2xl group flex flex-col justify-between"
+                style={{
+                  borderColor: isCurrent ? theme.primary : undefined,
+                  boxShadow: isCurrent ? `0 0 0 1px ${theme.primary}, 0 16px 32px -12px ${theme.glow}` : undefined,
+                }}
               >
                 <div
                   className="h-1.5 w-full absolute top-0 left-0"
-                  style={{ backgroundColor: proj.color || '#6366f1' }}
+                  style={{ backgroundColor: theme.primary }}
                 />
 
                 <CardHeader className="pt-6">
                   <div className="flex items-start justify-between gap-3">
-                    <div
-                      className="h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 shadow-md transition-transform group-hover:scale-105"
-                      style={{
-                        backgroundColor: `${proj.color || '#6366f1'}20`,
-                        color: proj.color || '#6366f1',
-                      }}
-                    >
-                      <IconComp className="h-6 w-6" />
-                    </div>
+                    {logoSrc ? (
+                      <div
+                        className="h-12 w-12 rounded-2xl overflow-hidden flex items-center justify-center shrink-0 shadow-md transition-transform group-hover:scale-105 bg-slate-900 border"
+                        style={{
+                          borderColor: theme.border,
+                          boxShadow: `0 6px 18px ${theme.glow}`,
+                        }}
+                      >
+                        <img src={logoSrc} alt={proj.name} className="h-full w-full object-cover" />
+                      </div>
+                    ) : (
+                      <div
+                        className="h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 shadow-md transition-transform group-hover:scale-105"
+                        style={{
+                          backgroundColor: `${theme.primary}20`,
+                          color: theme.primary,
+                        }}
+                      >
+                        <IconComp className="h-6 w-6" />
+                      </div>
+                    )}
 
                     <div className="flex flex-col items-end gap-1">
                       {isCurrent && (

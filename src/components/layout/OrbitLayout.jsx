@@ -28,7 +28,7 @@ import { Button } from '@/components/ui/Button';
 
 export function OrbitLayout() {
   const navigate = useNavigate();
-  const { activeProject } = useProject();
+  const { activeProject, brandTheme } = useProject();
   const { isAuthenticated, supportProfile, signOut } = useProjectAuth();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -77,22 +77,71 @@ export function OrbitLayout() {
     ];
   }, [activeProject]);
 
+  const activeLogo = activeProject ? activeProject.logo || brandTheme.logo : null;
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col antialiased">
+    <div
+      className="min-h-screen text-slate-100 flex flex-col antialiased relative"
+      style={{ backgroundColor: brandTheme.bg }}
+    >
+      {/* Subtle ambient brand glow at top */}
+      <div
+        className="pointer-events-none fixed inset-x-0 top-0 h-48 opacity-35 blur-3xl z-0"
+        style={{
+          background: `radial-gradient(ellipse at 50% 0%, ${brandTheme.glow}, transparent 70%)`,
+        }}
+      />
+
       {/* TOPBAR / HEADER */}
-      <header className="sticky top-0 z-40 h-16 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between">
+      <header
+        className="sticky top-0 z-40 h-16 border-b backdrop-blur-md px-4 sm:px-6 flex items-center justify-between transition-colors"
+        style={{
+          backgroundColor: `${brandTheme.bg}E6`,
+          borderColor: brandTheme.border,
+        }}
+      >
+        {/* Top 2px brand strip */}
+        <div
+          className="absolute top-0 inset-x-0 h-[2px]"
+          style={{
+            background: `linear-gradient(90deg, ${brandTheme.primary}, ${brandTheme.accent})`,
+          }}
+        />
+
         <div className="flex items-center gap-3 sm:gap-5 min-w-0">
-          {/* Brand Logo */}
-          <NavLink to="/" className="flex items-center gap-2.5 shrink-0 group">
-            <div className="relative h-9 w-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-indigo-600/30 group-hover:scale-105 transition-transform">
-              <Layers className="h-5 w-5" />
-            </div>
+          {/* Active App Brand Logo or Orbit Hub Logo */}
+          <NavLink
+            to={activeProject ? (activeProject.workspaceType === 'zenda' ? '/zenda' : activeProject.workspaceType === 'tenderito' ? '/tenderito' : '/dashboard') : '/'}
+            className="flex items-center gap-2.5 shrink-0 group"
+          >
+            {activeLogo ? (
+              <div
+                className="relative h-9 w-9 rounded-xl overflow-hidden flex items-center justify-center shadow-md group-hover:scale-105 transition-transform bg-slate-900 border"
+                style={{
+                  borderColor: brandTheme.border,
+                  boxShadow: `0 4px 14px ${brandTheme.glow}`,
+                }}
+              >
+                <img
+                  src={activeLogo}
+                  alt={activeProject?.name}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            ) : (
+              <div className="relative h-9 w-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-indigo-600/30 group-hover:scale-105 transition-transform">
+                <Layers className="h-5 w-5" />
+              </div>
+            )}
             <div className="hidden sm:block">
               <span className="font-extrabold text-base tracking-tight text-white block leading-none">
-                Orbit
+                {activeProject ? activeProject.name : 'Orbit'}
               </span>
-              <span className="text-[10px] text-slate-400 font-mono tracking-wider uppercase">
-                Manager Hub
+              <span
+                className="text-[10px] font-mono tracking-wider uppercase block mt-0.5"
+                style={{ color: activeProject ? brandTheme.badgeText : '#94a3b8' }}
+              >
+                {activeProject ? brandTheme.subtitle : 'Manager Hub'}
               </span>
             </div>
           </NavLink>
@@ -101,12 +150,13 @@ export function OrbitLayout() {
 
           {/* INSTANCE SWITCHER PILL (ODOO-STYLE) */}
           <button
+            type="button"
             onClick={() => setSwitcherOpen(true)}
-            className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-indigo-500/50 hover:bg-slate-800/80 transition-all text-left max-w-[200px] sm:max-w-xs cursor-pointer shadow-xs"
+            className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-[var(--brand-primary)] hover:bg-slate-800/80 transition-all text-left max-w-[200px] sm:max-w-xs cursor-pointer shadow-xs"
           >
             <div
               className="h-2.5 w-2.5 rounded-full shrink-0"
-              style={{ backgroundColor: activeProject?.color || '#6366f1' }}
+              style={{ backgroundColor: brandTheme.primary }}
             />
             <div className="min-w-0">
               <span className="text-xs font-bold text-white block truncate leading-tight">
@@ -147,6 +197,7 @@ export function OrbitLayout() {
 
           {/* Mobile hamburger menu */}
           <button
+            type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="md:hidden p-2 rounded-lg text-slate-400 hover:bg-slate-900"
           >
@@ -156,11 +207,26 @@ export function OrbitLayout() {
       </header>
 
       {/* BODY WITH SIDEBAR & MAIN */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden relative z-10">
         {/* DESKTOP SIDEBAR */}
-        <aside className="hidden md:flex w-60 border-r border-slate-800/80 bg-slate-950/60 flex-col p-4 space-y-1 shrink-0 overflow-y-auto">
-          <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-3 py-2">
-            {activeProject ? `Módulos · ${activeProject.name}` : 'Navegación'}
+        <aside
+          className="hidden md:flex w-60 border-r flex-col p-4 space-y-1 shrink-0 overflow-y-auto"
+          style={{
+            backgroundColor: `${brandTheme.surface}99`,
+            borderColor: brandTheme.border,
+          }}
+        >
+          <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-3 py-2 flex items-center gap-2">
+            {activeLogo && (
+              <img
+                src={activeLogo}
+                alt=""
+                className="h-4 w-4 rounded object-cover"
+              />
+            )}
+            <span className="truncate">
+              {activeProject ? `Módulos · ${activeProject.name}` : 'Navegación'}
+            </span>
           </div>
           {navLinks.map((item) => {
             const Icon = item.icon;
@@ -172,9 +238,17 @@ export function OrbitLayout() {
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                     isActive
-                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20 font-semibold'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-900/80'
+                      ? 'text-white shadow-md font-semibold'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-900/70'
                   }`
+                }
+                style={({ isActive }) =>
+                  isActive
+                    ? {
+                        backgroundColor: brandTheme.primary,
+                        boxShadow: `0 4px 14px ${brandTheme.glow}`,
+                      }
+                    : undefined
                 }
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -183,7 +257,7 @@ export function OrbitLayout() {
             );
           })}
 
-          <div className="mt-auto pt-4 border-t border-slate-900 text-[11px] text-slate-500 px-3">
+          <div className="mt-auto pt-4 border-t border-slate-800/80 text-[11px] text-slate-500 px-3">
             <p className="font-mono">Orbit v2.0 • PWA</p>
             <p className="text-[10px] text-slate-600 mt-0.5">Sesiones RLS por proyecto</p>
           </div>
@@ -196,11 +270,22 @@ export function OrbitLayout() {
             onClick={() => setMobileMenuOpen(false)}
           >
             <div
-              className="w-64 bg-slate-900 border-r border-slate-800 h-full p-4 space-y-1.5 overflow-y-auto"
+              className="w-64 border-r h-full p-4 space-y-1.5 overflow-y-auto"
+              style={{
+                backgroundColor: brandTheme.surface,
+                borderColor: brandTheme.border,
+              }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="text-xs font-bold text-slate-400 px-3 py-2">
-                {activeProject ? activeProject.name : 'Menú Orbit'}
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-300 px-3 py-2">
+                {activeLogo && (
+                  <img
+                    src={activeLogo}
+                    alt=""
+                    className="h-5 w-5 rounded-md object-cover"
+                  />
+                )}
+                <span>{activeProject ? activeProject.name : 'Menú Orbit'}</span>
               </div>
               {navLinks.map((item) => {
                 const Icon = item.icon;
@@ -213,9 +298,12 @@ export function OrbitLayout() {
                     className={({ isActive }) =>
                       `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all ${
                         isActive
-                          ? 'bg-indigo-600 text-white font-semibold'
+                          ? 'text-white font-semibold'
                           : 'text-slate-400 hover:text-white hover:bg-slate-800'
                       }`
+                    }
+                    style={({ isActive }) =>
+                      isActive ? { backgroundColor: brandTheme.primary } : undefined
                     }
                   >
                     <Icon className="h-4 w-4" />
@@ -234,7 +322,13 @@ export function OrbitLayout() {
       </div>
 
       {/* MOBILE BOTTOM NAVIGATION BAR */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-slate-950/95 backdrop-blur-lg border-t border-slate-800/80 flex items-center justify-around px-1">
+      <nav
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-16 backdrop-blur-lg border-t flex items-center justify-around px-1"
+        style={{
+          backgroundColor: `${brandTheme.bg}F2`,
+          borderColor: brandTheme.border,
+        }}
+      >
         {navLinks.slice(0, 5).map((item) => {
           const Icon = item.icon;
           return (
@@ -244,12 +338,15 @@ export function OrbitLayout() {
               end={item.exact}
               className={({ isActive }) =>
                 `flex flex-col items-center justify-center w-16 h-12 rounded-xl text-[10px] transition-all ${
-                  isActive ? 'text-indigo-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+                  isActive ? 'font-bold' : 'text-slate-400 hover:text-slate-200'
                 }`
               }
+              style={({ isActive }) =>
+                isActive ? { color: brandTheme.primary } : undefined
+              }
             >
-              <Icon className="h-4 w-4 mb-0.5" />
-              <span className="truncate max-w-[58px]">{item.label}</span>
+              <Icon className="h-5 w-5 mb-0.5" />
+              <span className="truncate max-w-[60px]">{item.label.split(' ')[0]}</span>
             </NavLink>
           );
         })}

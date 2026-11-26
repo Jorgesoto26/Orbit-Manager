@@ -4,17 +4,22 @@ import { cn } from '@/lib/utils';
 import { Loader2 } from 'lucide-react';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center rounded-xl text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-50 disabled:pointer-events-none cursor-pointer active:scale-[0.98]',
+  'inline-flex items-center justify-center rounded-xl text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] disabled:opacity-50 disabled:pointer-events-none cursor-pointer active:scale-[0.98]',
   {
     variants: {
       variant: {
-        default: 'bg-indigo-600 text-white hover:bg-indigo-500 shadow-md shadow-indigo-600/20 border border-indigo-500/30',
-        primary: 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white hover:from-indigo-500 hover:to-violet-500 shadow-md shadow-indigo-500/25',
-        destructive: 'bg-red-600 text-white hover:bg-red-500 shadow-md shadow-red-600/20 border border-red-500/30',
-        outline: 'border border-slate-700 bg-slate-900/60 hover:bg-slate-800 text-slate-200 shadow-sm backdrop-blur-sm',
-        secondary: 'bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700/60',
+        default:
+          'bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-hover)] shadow-md border border-white/15',
+        primary:
+          'bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-hover)] shadow-md border border-white/15',
+        destructive:
+          'bg-red-600 text-white hover:bg-red-500 shadow-md shadow-red-600/20 border border-red-500/30',
+        outline:
+          'border border-slate-700 bg-slate-900/60 hover:bg-slate-800 text-slate-200 shadow-sm backdrop-blur-sm',
+        secondary:
+          'bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700/60',
         ghost: 'hover:bg-slate-800/80 text-slate-300 hover:text-white',
-        link: 'text-indigo-400 underline-offset-4 hover:underline p-0 h-auto',
+        link: 'text-[var(--brand-primary)] underline-offset-4 hover:underline p-0 h-auto',
       },
       size: {
         default: 'h-10 px-4 py-2',

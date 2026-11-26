@@ -8,7 +8,7 @@ import { ShieldCheck, Lock, Mail, AlertCircle, ArrowLeft, Settings, Server } fro
 
 export function ProjectLogin() {
   const navigate = useNavigate();
-  const { activeProject, selectProject } = useProject();
+  const { activeProject, selectProject, brandTheme } = useProject();
   const { signIn } = useProjectAuth();
 
   const [email, setEmail] = useState(activeProject?.defaultEmail || '');
@@ -71,12 +71,28 @@ export function ProjectLogin() {
 
         {/* Project Identity Header */}
         <div className="flex flex-col items-center text-center">
-          <div
-            className="w-16 h-16 rounded-2xl flex items-center justify-center text-white shadow-xl mb-3"
-            style={{ backgroundColor: activeProject.color || '#6366f1' }}
-          >
-            <Server className="h-8 w-8" />
-          </div>
+          {activeProject.logo || brandTheme.logo ? (
+            <div
+              className="w-16 h-16 rounded-2xl overflow-hidden flex items-center justify-center shadow-xl mb-3 bg-slate-900 border"
+              style={{
+                borderColor: brandTheme.border,
+                boxShadow: `0 8px 24px ${brandTheme.glow}`,
+              }}
+            >
+              <img
+                src={activeProject.logo || brandTheme.logo}
+                alt={activeProject.name}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          ) : (
+            <div
+              className="w-16 h-16 rounded-2xl flex items-center justify-center text-white shadow-xl mb-3"
+              style={{ backgroundColor: brandTheme.primary }}
+            >
+              <Server className="h-8 w-8" />
+            </div>
+          )}
           <h1 className="text-2xl font-black tracking-tight text-white">
             {activeProject.name} Manager
           </h1>
