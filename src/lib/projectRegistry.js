@@ -1,10 +1,8 @@
 /**
  * Project Registry for Orbit Manager.
- * Reads Supabase URLs, Anon Keys, and default emails from Vite `.env` variables
- * so no credentials are hardcoded in source control or persisted in browser cache.
+ * Reads Supabase URLs, Anon Keys, and default emails directly from `import.meta.env.VITE_*`
+ * so Vite statically inlines them at build time without storing credentials in browser cache.
  */
-
-const env = import.meta.env || {};
 
 export const DEFAULT_PROJECT_TEMPLATES = [
   {
@@ -15,10 +13,10 @@ export const DEFAULT_PROJECT_TEMPLATES = [
     logo: '/brands/zenda.png',
     icon: 'Building2',
     category: 'Fintech / ERP',
-    supabaseUrl: (env.VITE_ZENDA_SUPABASE_URL || '').trim(),
-    anonKey: (env.VITE_ZENDA_SUPABASE_ANON_KEY || '').trim(),
+    supabaseUrl: (import.meta.env.VITE_ZENDA_SUPABASE_URL || '').trim(),
+    anonKey: (import.meta.env.VITE_ZENDA_SUPABASE_ANON_KEY || '').trim(),
     authTable: 'soporte_usuarios',
-    defaultEmail: (env.VITE_ZENDA_DEFAULT_EMAIL || 'soporte@zenda.com').trim(),
+    defaultEmail: (import.meta.env.VITE_ZENDA_DEFAULT_EMAIL || 'soporte@zenda.com').trim(),
     workspaceType: 'zenda',
     favorite: true,
   },
@@ -30,10 +28,10 @@ export const DEFAULT_PROJECT_TEMPLATES = [
     logo: '/brands/tenderito.png',
     icon: 'Store',
     category: 'Retail / B2C',
-    supabaseUrl: (env.VITE_TENDERITO_SUPABASE_URL || '').trim(),
-    anonKey: (env.VITE_TENDERITO_SUPABASE_ANON_KEY || '').trim(),
+    supabaseUrl: (import.meta.env.VITE_TENDERITO_SUPABASE_URL || '').trim(),
+    anonKey: (import.meta.env.VITE_TENDERITO_SUPABASE_ANON_KEY || '').trim(),
     authTable: null,
-    defaultEmail: (env.VITE_TENDERITO_DEFAULT_EMAIL || '').trim(),
+    defaultEmail: (import.meta.env.VITE_TENDERITO_DEFAULT_EMAIL || '').trim(),
     workspaceType: 'tenderito',
     favorite: true,
   },
@@ -45,10 +43,10 @@ export const DEFAULT_PROJECT_TEMPLATES = [
     logo: '/brands/al-dia-colombia.png',
     icon: 'Newspaper',
     category: 'Medios / Media',
-    supabaseUrl: (env.VITE_ALDIA_SUPABASE_URL || '').trim(),
-    anonKey: (env.VITE_ALDIA_SUPABASE_ANON_KEY || '').trim(),
+    supabaseUrl: (import.meta.env.VITE_ALDIA_SUPABASE_URL || '').trim(),
+    anonKey: (import.meta.env.VITE_ALDIA_SUPABASE_ANON_KEY || '').trim(),
     authTable: null,
-    defaultEmail: (env.VITE_ALDIA_DEFAULT_EMAIL || '').trim(),
+    defaultEmail: (import.meta.env.VITE_ALDIA_DEFAULT_EMAIL || '').trim(),
     workspaceType: 'generic',
     favorite: false,
   },
