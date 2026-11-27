@@ -9,30 +9,64 @@ const ACTIVE_PROJECT_STORAGE_KEY = 'orbit_active_project_id';
 
 const ProjectContext = createContext(null);
 
+const TEMPLATES_BY_ID = Object.fromEntries(DEFAULT_PROJECT_TEMPLATES.map((t) => [t.id, t]));
+
+/**
+ * Strips Supabase credentials from `.env`-managed projects before writing to localStorage
+ * so URLs and Anon Keys from `.env` are never cached in browser storage.
+ */
+function sanitizeProjectsForStorage(list) {
+  return list.map((proj) => {
+    const tpl = TEMPLATES_BY_ID[proj.id];
+    const hasEnvCredentials = Boolean(tpl?.supabaseUrl && tpl?.anonKey);
+    if (!hasEnvCredentials) {
+      const { managedByEnv: _ignored, ...rest } = proj;
+      return rest;
+    }
+    const { supabaseUrl: _u, anonKey: _k, managedByEnv: _m, ...metadataOnly } = proj;
+    return metadataOnly;
+  });
+}
+
+function hydrateProjectsFromEnv(storedList) {
+  const storedById = Object.fromEntries((storedList || []).map((p) => [p.id, p]));
+
+  const mergedBuiltIns = DEFAULT_PROJECT_TEMPLATES.map((tpl) => {
+    const stored = storedById[tpl.id] || {};
+    const hasEnv = Boolean(tpl.supabaseUrl && tpl.anonKey);
+    return {
+      ...stored,
+      ...tpl,
+      // Prefer non-empty `.env` credentials; only fall back to stored if `.env` is empty
+      supabaseUrl: tpl.supabaseUrl || stored.supabaseUrl || '',
+      anonKey: tpl.anonKey || stored.anonKey || '',
+      defaultEmail: tpl.defaultEmail || stored.defaultEmail || '',
+      tagline: stored.tagline || tpl.tagline,
+      managedByEnv: hasEnv,
+    };
+  });
+
+  const customProjects = (storedList || [])
+    .filter((p) => !TEMPLATES_BY_ID[p.id])
+    .map((p) => ({ ...p, managedByEnv: false }));
+
+  return [...mergedBuiltIns, ...customProjects];
+}
+
 function loadInitialProjects() {
   try {
     const raw = localStorage.getItem(PROJECTS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        // Hydrate official logos and brand colors for built-in templates if missing
-        const templatesById = Object.fromEntries(DEFAULT_PROJECT_TEMPLATES.map((t) => [t.id, t]));
-        return parsed.map((proj) => {
-          const tpl = templatesById[proj.id];
-          if (!tpl) return proj;
-          return {
-            ...proj,
-            logo: proj.logo || tpl.logo,
-            color: proj.logo ? proj.color : tpl.color,
-          };
-        });
-      }
-    }
+    const parsed = raw ? JSON.parse(raw) : [];
+    const hydrated = hydrateProjectsFromEnv(Array.isArray(parsed) ? parsed : []);
+    // Purge any previously cached `.env` credentials from localStorage immediately
+    localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(sanitizeProjectsForStorage(hydrated)));
+    return hydrated;
   } catch (e) {
     console.warn('Error leyendo proyectos de localStorage:', e);
+    const fallback = hydrateProjectsFromEnv([]);
+    localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(sanitizeProjectsForStorage(fallback)));
+    return fallback;
   }
-  localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(DEFAULT_PROJECT_TEMPLATES));
-  return DEFAULT_PROJECT_TEMPLATES;
 }
 
 export function ProjectProvider({ children }) {
@@ -96,7 +130,7 @@ export function ProjectProvider({ children }) {
 
   const persistProjects = useCallback((newList) => {
     setProjects(newList);
-    localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(newList));
+    localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(sanitizeProjectsForStorage(newList)));
   }, []);
 
   const selectProject = useCallback((id) => {

@@ -1,7 +1,10 @@
 /**
  * Project Registry for Orbit Manager.
- * Defines project schemas, default templates, and module configurations.
+ * Reads Supabase URLs, Anon Keys, and default emails from Vite `.env` variables
+ * so no credentials are hardcoded in source control or persisted in browser cache.
  */
+
+const env = import.meta.env || {};
 
 export const DEFAULT_PROJECT_TEMPLATES = [
   {
@@ -12,10 +15,10 @@ export const DEFAULT_PROJECT_TEMPLATES = [
     logo: '/brands/zenda.png',
     icon: 'Building2',
     category: 'Fintech / ERP',
-    supabaseUrl: 'https://gwpwntdwogxzmtegaaom.supabase.co',
-    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd3cHdudGR3b2d4em10ZWdhYW9tIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDQ2NzAyMjAsImV4cCI6MjA2MDI0NjIyMH0.kN83W-jHuNS6GX7kYCaBxx-1k3X964rkhdKAGaza8G4',
+    supabaseUrl: (env.VITE_ZENDA_SUPABASE_URL || '').trim(),
+    anonKey: (env.VITE_ZENDA_SUPABASE_ANON_KEY || '').trim(),
     authTable: 'soporte_usuarios',
-    defaultEmail: 'soporte@zenda.com',
+    defaultEmail: (env.VITE_ZENDA_DEFAULT_EMAIL || 'soporte@zenda.com').trim(),
     workspaceType: 'zenda',
     favorite: true,
   },
@@ -27,10 +30,10 @@ export const DEFAULT_PROJECT_TEMPLATES = [
     logo: '/brands/tenderito.png',
     icon: 'Store',
     category: 'Retail / B2C',
-    supabaseUrl: '',
-    anonKey: '',
+    supabaseUrl: (env.VITE_TENDERITO_SUPABASE_URL || '').trim(),
+    anonKey: (env.VITE_TENDERITO_SUPABASE_ANON_KEY || '').trim(),
     authTable: null,
-    defaultEmail: '',
+    defaultEmail: (env.VITE_TENDERITO_DEFAULT_EMAIL || '').trim(),
     workspaceType: 'tenderito',
     favorite: true,
   },
@@ -42,10 +45,10 @@ export const DEFAULT_PROJECT_TEMPLATES = [
     logo: '/brands/al-dia-colombia.png',
     icon: 'Newspaper',
     category: 'Medios / Media',
-    supabaseUrl: '',
-    anonKey: '',
+    supabaseUrl: (env.VITE_ALDIA_SUPABASE_URL || '').trim(),
+    anonKey: (env.VITE_ALDIA_SUPABASE_ANON_KEY || '').trim(),
     authTable: null,
-    defaultEmail: '',
+    defaultEmail: (env.VITE_ALDIA_DEFAULT_EMAIL || '').trim(),
     workspaceType: 'generic',
     favorite: false,
   },

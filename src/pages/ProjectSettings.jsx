@@ -4,7 +4,7 @@ import { useProject } from '@/context/ProjectContext';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Settings, Trash2, Download, ArrowLeft } from 'lucide-react';
+import { Settings, Trash2, Download, ArrowLeft, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function ProjectSettings() {
@@ -69,7 +69,10 @@ export default function ProjectSettings() {
   };
 
   const handleExportBackup = () => {
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(projects, null, 2));
+    const safeProjects = projects.map(({ managedByEnv, supabaseUrl, anonKey, ...rest }) =>
+      managedByEnv ? rest : { ...rest, supabaseUrl, anonKey }
+    );
+    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(safeProjects, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute('href', dataStr);
     downloadAnchor.setAttribute('download', `orbit_projects_${new Date().toISOString().slice(0, 10)}.json`);
@@ -106,6 +109,18 @@ export default function ProjectSettings() {
         </CardHeader>
 
         <CardContent>
+          {activeProject.managedByEnv && (
+            <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
+              <div>
+                <p className="font-semibold">Credenciales administradas por variables de entorno (.env)</p>
+                <p className="text-emerald-300/80 text-[11px] mt-0.5">
+                  La URL y la Anon Key no se almacenan en la caché del navegador (`localStorage`). Para cambiarlas, edita tu archivo `.env` y reinicia el servidor.
+                </p>
+              </div>
+            </div>
+          )}
+
           <form onSubmit={handleSave} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -139,6 +154,7 @@ export default function ProjectSettings() {
                 placeholder="https://tuproyecto.supabase.co"
                 value={formData.supabaseUrl}
                 onChange={(e) => setFormData({ ...formData, supabaseUrl: e.target.value })}
+                disabled={activeProject.managedByEnv}
                 required
               />
             </div>
@@ -150,6 +166,7 @@ export default function ProjectSettings() {
                 placeholder="eyJhbGciOi..."
                 value={formData.anonKey}
                 onChange={(e) => setFormData({ ...formData, anonKey: e.target.value })}
+                disabled={activeProject.managedByEnv}
                 required
               />
             </div>
