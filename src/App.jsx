@@ -29,6 +29,7 @@ import TenderitoTenderos from '@/modules/tenderito/TenderitoTenderos';
 import TenderitoClientes from '@/modules/tenderito/TenderitoClientes';
 import TenderitoCuentas from '@/modules/tenderito/TenderitoCuentas';
 import TenderitoSuscripciones from '@/modules/tenderito/TenderitoSuscripciones';
+import TenderitoRatingAudit from '@/modules/tenderito/TenderitoRatingAudit';
 
 function ProjectProtectedRoute({ children }) {
   const { activeProject } = useProject();
@@ -190,6 +191,14 @@ export default function App() {
                 element={
                   <ProjectProtectedRoute>
                     <TenderitoSuscripciones />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="tenderito/rating"
+                element={
+                  <ProjectProtectedRoute>
+                    <TenderitoRatingAudit />
                   </ProjectProtectedRoute>
                 }
               />

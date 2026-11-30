@@ -60,6 +60,7 @@ export function OrbitLayout() {
         { label: 'Dashboard', path: '/tenderito', icon: Activity, exact: true },
         { label: 'Tenderos', path: '/tenderito/tenderos', icon: Store },
         { label: 'Clientes', path: '/tenderito/clientes', icon: UserCheck },
+        { label: 'Auditoría Rating', path: '/tenderito/rating', icon: ShieldCheck },
         { label: 'Cuentas / Créditos', path: '/tenderito/cuentas', icon: CreditCard },
         { label: 'Suscripciones & Config', path: '/tenderito/suscripciones', icon: Megaphone },
         { label: 'Explorador Datos', path: '/explorer', icon: Database },

@@ -1,3 +1,5 @@
+import { createClient } from '@supabase/supabase-js';
+
 /**
  * Helpers for Tenderito subscription dates, formatting, and subscription_payments schema.
  */
@@ -38,6 +40,118 @@ create policy "support_superadmin_all"
   to authenticated
   using (public.is_support_admin())
   with check (public.is_support_admin());`;
+
+export const UPDATE_USER_EMAIL_SQL = `-- Ejecutar en el SQL Editor de tu proyecto Supabase de Tenderito
+create or replace function public.orbit_update_user_email(
+  p_user_id uuid,
+  p_new_email text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_clean_email text := lower(trim(p_new_email));
+  v_existing_id uuid;
+begin
+  if not public.is_support_admin() then
+    raise exception 'No autorizado: se requiere rol support_superadmin';
+  end if;
+
+  if v_clean_email = '' or v_clean_email not like '%@%.%' then
+    raise exception 'El correo electrónico ingresado no es válido';
+  end if;
+
+  select id into v_existing_id
+  from auth.users
+  where lower(email) = v_clean_email
+    and id <> p_user_id
+  limit 1;
+
+  if v_existing_id is not null then
+    raise exception 'Ya existe otro usuario registrado con el correo "%"', v_clean_email;
+  end if;
+
+  update auth.users
+  set email = v_clean_email,
+      email_confirmed_at = coalesce(email_confirmed_at, now()),
+      raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('email', v_clean_email),
+      updated_at = now()
+  where id = p_user_id;
+
+  if not found then
+    raise exception 'No se encontró el usuario en auth.users con ID %', p_user_id;
+  end if;
+
+  update auth.identities
+  set identity_data = jsonb_set(coalesce(identity_data, '{}'::jsonb), '{email}', to_jsonb(v_clean_email)),
+      updated_at = now()
+  where user_id = p_user_id;
+
+  update public.customers
+  set email = v_clean_email
+  where user_id = p_user_id;
+
+  return jsonb_build_object('success', true, 'user_id', p_user_id, 'email', v_clean_email);
+end;
+$$;
+
+revoke all on function public.orbit_update_user_email(uuid, text) from public;
+grant execute on function public.orbit_update_user_email(uuid, text) to authenticated;`;
+
+/**
+ * Updates a user's registered login email in Supabase Auth.
+ * Attempts RPC 'orbit_update_user_email' first.
+ */
+export async function updateAuthUserEmail({
+  supabaseClient,
+  activeProject,
+  userId,
+  newEmail,
+}) {
+  if (!supabaseClient) throw new Error('Cliente Supabase no disponible');
+  if (!userId) throw new Error('ID de usuario requerido para actualizar el correo de inicio de sesión');
+
+  const cleanEmail = (newEmail || '').trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    throw new Error('El correo electrónico no es válido');
+  }
+
+  // 1. Intentar mediante RPC security definer de Superadmin
+  try {
+    const { data, error } = await supabaseClient.rpc('orbit_update_user_email', {
+      p_user_id: userId,
+      p_new_email: cleanEmail,
+    });
+
+    if (!error) {
+      return { success: true, email: cleanEmail, method: 'rpc', data };
+    }
+
+    // Si el RPC no existe aún en la base de datos
+    if (error.code === 'PGRST202' || error.message?.includes('orbit_update_user_email')) {
+      // Intentar método 2 con Service Role si está configurado en el proyecto
+      if (activeProject?.serviceRoleKey && activeProject?.supabaseUrl) {
+        const adminClient = createClient(activeProject.supabaseUrl, activeProject.serviceRoleKey);
+        const { data: adminData, error: adminErr } = await adminClient.auth.admin.updateUserById(
+          userId,
+          { email: cleanEmail, email_confirm: true }
+        );
+        if (adminErr) throw adminErr;
+        return { success: true, email: cleanEmail, method: 'service_role', data: adminData };
+      }
+
+      throw new Error(
+        'Para actualizar el correo de inicio de sesión en Supabase Auth ejecuta la migración SQL "27_orbit_update_user_email.sql" en el Editor SQL de Supabase.'
+      );
+    }
+
+    throw error;
+  } catch (err) {
+    throw err;
+  }
+}
 
 /**
  * Returns today's calendar date as YYYY-MM-DD in local time.
