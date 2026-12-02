@@ -262,13 +262,35 @@ export default function TenderitoRatingAudit() {
       return;
     }
 
+    const message = buildWhatsAppRatingMessage(customer, audit);
+    const waUrl = buildWhatsAppUrl(customer.phone, message);
+    if (!waUrl) {
+      toast.error('El número de teléfono del cliente no es válido');
+      return;
+    }
+
+    const isMobileDevice =
+      typeof navigator !== 'undefined' &&
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+
+    // En computador: abrir WhatsApp en nueva pestaña SINCRÓNICAMENTE antes de cualquier await
+    // para evitar que el navegador bloquee la ventana emergente.
+    if (!isMobileDevice) {
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+    }
+
     setSharingWa(true);
     try {
-      const message = buildWhatsAppRatingMessage(customer, audit);
       const blob = await generateRatingCardPngBlob(customer, audit);
 
-      // 1. Si es celular con Web Share API para archivos, compartir imagen + texto directo
-      if (blob && typeof navigator !== 'undefined' && navigator.share && navigator.canShare) {
+      // En celular con Web Share API para archivos, compartir imagen + texto directo
+      if (
+        isMobileDevice &&
+        blob &&
+        typeof navigator !== 'undefined' &&
+        navigator.share &&
+        navigator.canShare
+      ) {
         const file = new File([blob], `rating-${customer.document_number || 'cliente'}.png`, {
           type: 'image/png',
         });
@@ -284,9 +306,10 @@ export default function TenderitoRatingAudit() {
             if (shareErr?.name === 'AbortError') return;
           }
         }
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
       }
 
-      // 2. En computador: copiar la imagen al portapapeles y abrir WhatsApp con el mensaje
+      // Copiar la imagen al portapapeles (o descargarla si el navegador no permite portapapeles)
       let copiedImage = false;
       if (blob && typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
         try {
@@ -301,29 +324,21 @@ export default function TenderitoRatingAudit() {
         triggerDownloadBlob(blob, `rating-${customer.document_number || 'cliente'}.png`);
       }
 
-      const waUrl = buildWhatsAppUrl(customer.phone, message);
-      if (!waUrl) {
-        toast.error('El número de teléfono del cliente no es válido');
-        return;
-      }
-
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
-
       if (copiedImage) {
-        toast.success('¡Imagen del gráfico copiada!', {
+        toast.success('¡WhatsApp abierto e imagen copiada!', {
           description:
-            'Se abrió el chat de WhatsApp con el mensaje listo. Solo presiona Ctrl+V (o Cmd+V) en el chat para pegar el gráfico.',
+            'Se abrió WhatsApp en una nueva pestaña con el resumen listo. Presiona Ctrl+V (o Cmd+V) en el chat para pegar el gráfico.',
           duration: 7000,
         });
       } else {
-        toast.info('Gráfico descargado', {
+        toast.info('WhatsApp abierto y gráfico descargado', {
           description:
-            'Se abrió el chat de WhatsApp con el mensaje. Adjunta la imagen descargada en el chat.',
+            'Se abrió WhatsApp en una nueva pestaña con el resumen listo. Adjunta la imagen descargada en el chat.',
           duration: 7000,
         });
       }
     } catch (err) {
-      toast.error('Error al preparar el envío por WhatsApp', { description: err.message });
+      toast.error('Error al preparar el gráfico', { description: err.message });
     } finally {
       setSharingWa(false);
     }
@@ -458,7 +473,7 @@ export default function TenderitoRatingAudit() {
                       disabled={!customer.phone}
                       className="h-11 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-2 shadow-lg shadow-emerald-950/40 disabled:opacity-40">
                       <WhatsAppIcon className="h-4 w-4 fill-current" />
-                      Enviar gráfico y texto por WhatsApp
+                      Enviar gráfico y explicación por WhatsApp
                     </Button>
                     <Button
                       type="button"
@@ -518,21 +533,20 @@ export default function TenderitoRatingAudit() {
                 <div className="bg-slate-950/50 rounded-lg p-3 border border-slate-800/60">
                   <div className="text-[10px] text-slate-400 uppercase font-bold">Atrasos Activos</div>
                   <div
-                    className={`text-sm font-black mt-0.5 ${
-                      audit.metrics.overdueCount > 0 ? 'text-rose-400' : 'text-emerald-400'
-                    }`}>
+                    className={`text-sm font-black mt-0.5 ${audit.metrics.overdueCount > 0 ? 'text-rose-400' : 'text-emerald-400'
+                      }`}>
                     {audit.metrics.overdueCount > 0
                       ? `${audit.metrics.overdueCount} vencido${audit.metrics.overdueCount === 1 ? '' : 's'}`
                       : audit.metrics.maxOpenDaysNoDue > 15
-                      ? `Sin fecha (${audit.metrics.maxOpenDaysNoDue}d)`
-                      : 'Al día'}
+                        ? `Sin fecha (${audit.metrics.maxOpenDaysNoDue}d)`
+                        : 'Al día'}
                   </div>
                   <div className="text-[11px] text-slate-500">
                     {audit.metrics.overdueCount > 0
                       ? `${formatCurrency(audit.metrics.overdueBalance)} · máx ${audit.metrics.maxOverdueDays} días`
                       : audit.metrics.maxOpenDaysNoDue > 15
-                      ? 'Deuda abierta sin límite de pago'
-                      : 'Sin atrasos'}
+                        ? 'Deuda abierta sin límite de pago'
+                        : 'Sin atrasos'}
                   </div>
                 </div>
               </div>
@@ -704,9 +718,8 @@ export default function TenderitoRatingAudit() {
                   <div className="text-xs font-mono">
                     Debe en esta tienda:{' '}
                     <span
-                      className={`font-bold ${
-                        ledger.current_balance > 0 ? 'text-amber-300' : 'text-emerald-400'
-                      }`}>
+                      className={`font-bold ${ledger.current_balance > 0 ? 'text-amber-300' : 'text-emerald-400'
+                        }`}>
                       {formatCurrency(ledger.current_balance)}
                     </span>
                   </div>
