@@ -1,0 +1,18 @@
+# ==========================================================
+# Orbit Manager — Variables de Entorno Locales (NO subir a Git)
+# ==========================================================
+
+# Zenda
+VITE_ZENDA_SUPABASE_URL=https://gwpwntdwogxzmtegaaom.supabase.co
+VITE_ZENDA_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd3cHdudGR3b2d4em10ZWdhYW9tIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDQ2NzAyMjAsImV4cCI6MjA2MDI0NjIyMH0.kN83W-jHuNS6GX7kYCaBxx-1k3X964rkhdKAGaza8G4
+VITE_ZENDA_DEFAULT_EMAIL=soporte@zenda.com
+
+# Tenderito
+VITE_TENDERITO_SUPABASE_URL=https://tcpisfhtnobrpafinevc.supabase.co
+VITE_TENDERITO_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRjcGlzZmh0bm9icnBhZmluZXZjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEzMTkxMzYsImV4cCI6MjEwNjg5NTEzNn0.l-0PhpjRDMPXgtej_9uePWrJHkhap-GVk_UsFVapBZ0
+VITE_TENDERITO_DEFAULT_EMAIL=soporte@tenderito.com
+
+# Al Día Colombia
+VITE_ALDIA_SUPABASE_URL=https://rkalrxiislhzwjukzyvb.supabase.co
+VITE_ALDIA_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJrYWxyeGlpc2xoendqdWt6eXZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzMzMzOTUsImV4cCI6MjEwOTkwOTM5NX0.noAslBTLxFD0nfBrKjYiUHX5p2VWy9kWGpJEpkAa-jc
+VITE_ALDIA_DEFAULT_EMAIL=

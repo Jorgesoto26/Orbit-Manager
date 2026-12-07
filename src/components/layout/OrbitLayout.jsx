@@ -23,8 +23,11 @@ import {
   CreditCard,
   Megaphone,
   UserCheck,
+  Sliders,
+  LifeBuoy,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { SupportBanner } from '@/modules/zenda/components/SupportBanner';
 
 export function OrbitLayout() {
   const navigate = useNavigate();
@@ -43,13 +46,16 @@ export function OrbitLayout() {
     if (activeProject.workspaceType === 'zenda') {
       return [
         ...base,
-        { label: 'Dashboard Zenda', path: '/zenda', icon: Activity, exact: true },
+        { label: 'Dashboard', path: '/zenda', icon: Activity, exact: true },
         { label: 'Organizaciones', path: '/zenda/organizaciones', icon: Building2 },
         { label: 'Facturación', path: '/zenda/facturacion', icon: Receipt },
         { label: 'Administradores', path: '/zenda/administradores', icon: ShieldCheck },
         { label: 'Usuarios', path: '/zenda/usuarios', icon: Users },
-        { label: 'Auditoría & Logs', path: '/zenda/auditoria', icon: History },
-        { label: 'Explorador Datos', path: '/explorer', icon: Database },
+        { label: 'Explorador Datos', path: '/zenda/explorador', icon: Database },
+        { label: 'Parametrización', path: '/zenda/parametrizacion', icon: Sliders },
+        { label: 'Auditoría', path: '/zenda/auditoria', icon: History },
+        { label: 'Logs de Supabase', path: '/zenda/logs', icon: Terminal },
+        { label: 'Soporte Técnico', path: '/zenda/soporte', icon: LifeBuoy },
         { label: 'Ajustes', path: '/settings', icon: Settings },
       ];
     }
@@ -318,6 +324,7 @@ export function OrbitLayout() {
 
         {/* MAIN OUTLET SCROLLABLE CONTENT */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
+          {activeProject?.workspaceType === 'zenda' && <SupportBanner />}
           <Outlet />
         </main>
       </div>

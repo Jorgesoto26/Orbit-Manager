@@ -1,149 +1,94 @@
 import React, { useState, useEffect } from 'react';
-import { useProject } from '@/context/ProjectContext';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
-import { Receipt, RefreshCw, CheckCircle2, XCircle } from 'lucide-react';
-import { formatCurrency, formatDate } from '@/lib/utils';
-import { toast } from 'sonner';
+import { useSearchParams } from 'react-router-dom';
+import {
+  FileCheck2,
+  Building2,
+  Receipt,
+} from 'lucide-react';
+import BillingApprovalsView from '@/modules/zenda/pages/billing/BillingApprovalsView';
+import BillingOrganizationsView from '@/modules/zenda/pages/billing/BillingOrganizationsView';
+import { getPendingApprovals } from '@/modules/zenda/services/billingManagerService';
 
 export default function ZendaFacturacion() {
-  const { supabaseClient } = useProject();
-  const [facturas, setFacturas] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  const fetchFacturacion = async () => {
-    if (!supabaseClient) return;
-    setLoading(true);
-    try {
-      const { data, error } = await supabaseClient
-        .from('facturas_organizaciones')
-        .select('*, organizacion:organizaciones(nombre)')
-        .order('created_at', { ascending: false })
-        .limit(50);
-
-      if (error) {
-        const { data: altData } = await supabaseClient
-          .from('facturas')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .limit(50);
-        setFacturas(altData || []);
-      } else {
-        setFacturas(data || []);
-      }
-    } catch (err) {
-      toast.error('Error cargando facturación', { description: err.message });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [searchParams, setSearchParams] = useSearchParams();
+  const currentTab = searchParams.get('tab') || 'aprobaciones';
+  const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {
-    fetchFacturacion();
-  }, [supabaseClient]);
+    let isMounted = true;
+    getPendingApprovals()
+      .then((res) => {
+        if (isMounted && res?.data) {
+          setPendingCount(res.data.length);
+        }
+      })
+      .catch(() => {});
 
-  const aprobarPago = async (factura, estado) => {
-    try {
-      const { error } = await supabaseClient
-        .from('facturas_organizaciones')
-        .update({ estado, fecha_pago: estado === 'pagada' ? new Date().toISOString() : null })
-        .eq('id', factura.id);
-      if (error) throw error;
-      toast.success(`Factura marcada como ${estado}`);
-      fetchFacturacion();
-    } catch (err) {
-      toast.error('Error actualizando factura', { description: err.message });
-    }
+    return () => {
+      isMounted = false;
+    };
+  }, [currentTab]);
+
+  const handleTabChange = (tab) => {
+    setSearchParams({ tab });
   };
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-            <Receipt className="h-6 w-6 text-emerald-400" />
-            Facturación & Aprobaciones Zenda
-          </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Control de comprobantes y estados de pago de organizaciones
-          </p>
+      <div className="border-b border-slate-800 pb-0">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+          <div>
+            <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-xl bg-[var(--brand-primary)] text-white flex items-center justify-center shadow-md">
+                <Receipt className="h-5 w-5" />
+              </div>
+              <span>Facturación de Organizaciones</span>
+            </h1>
+            <p className="text-xs text-slate-400 mt-1">
+              Monitoreo de suscripciones mensuales ($40.000 COP / ruta activa) y validación de transferencias bancarias.
+            </p>
+          </div>
         </div>
 
-        <Button variant="outline" size="sm" onClick={fetchFacturacion} loading={loading} className="gap-2">
-          <RefreshCw className="h-3.5 w-3.5" />
-          Actualizar
-        </Button>
+        <div className="flex items-center gap-4 sm:gap-6 border-b border-slate-800 overflow-x-auto no-scrollbar whitespace-nowrap">
+          <button
+            type="button"
+            onClick={() => handleTabChange('aprobaciones')}
+            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
+              currentTab === 'aprobaciones'
+                ? 'border-[var(--brand-primary)] text-white'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <FileCheck2 className="h-4 w-4 shrink-0" />
+            <span>Validación de Comprobantes</span>
+            {pendingCount > 0 && (
+              <span className="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">
+                {pendingCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleTabChange('organizaciones')}
+            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
+              currentTab === 'organizaciones'
+                ? 'border-[var(--brand-primary)] text-white'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Building2 className="h-4 w-4 shrink-0" />
+            <span>Estado de Organizaciones</span>
+          </button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {facturas.length === 0 ? (
-          <Card className="col-span-full p-10 text-center text-xs text-slate-400">
-            No se encontraron facturas registradas.
-          </Card>
+      <div>
+        {currentTab === 'aprobaciones' ? (
+          <BillingApprovalsView />
         ) : (
-          facturas.map((fac) => (
-            <Card key={fac.id}>
-              <CardHeader className="pb-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <CardTitle className="text-sm">
-                      {fac.organizacion?.nombre || fac.organizacion_id || 'Organización'}
-                    </CardTitle>
-                    <p className="text-xs text-slate-400 font-mono mt-0.5">
-                      {fac.numero_factura || fac.id.slice(0, 8)}
-                    </p>
-                  </div>
-                  <Badge
-                    variant={
-                      fac.estado === 'pagada'
-                        ? 'success'
-                        : fac.estado === 'pendiente_aprobacion'
-                        ? 'warning'
-                        : 'secondary'
-                    }
-                    className="text-[10px]"
-                  >
-                    {fac.estado || 'pendiente'}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Monto</span>
-                  <span className="font-bold text-white text-sm">
-                    {formatCurrency(fac.monto_total || fac.monto || 0)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-slate-400">
-                  <span>Fecha</span>
-                  <span>{formatDate(fac.created_at)}</span>
-                </div>
-
-                {fac.estado !== 'pagada' && (
-                  <div className="flex gap-2 pt-2 border-t border-slate-800">
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      className="flex-1 h-8 text-xs gap-1"
-                      onClick={() => aprobarPago(fac, 'pagada')}
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Aprobar Pago
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 text-xs text-red-400"
-                      onClick={() => aprobarPago(fac, 'rechazada')}
-                    >
-                      <XCircle className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          ))
+          <BillingOrganizationsView />
         )}
       </div>
     </div>

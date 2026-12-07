@@ -16,12 +16,18 @@ import SqlConsole from '@/pages/SqlConsole';
 import ProjectSettings from '@/pages/ProjectSettings';
 
 // Zenda Module
+import { SupportProvider } from '@/modules/zenda/context/SupportContext';
 import ZendaDashboard from '@/modules/zenda/ZendaDashboard';
 import ZendaOrganizaciones from '@/modules/zenda/ZendaOrganizaciones';
+import ZendaOrganizacionDetalle from '@/modules/zenda/ZendaOrganizacionDetalle';
 import ZendaFacturacion from '@/modules/zenda/ZendaFacturacion';
 import ZendaAdministradores from '@/modules/zenda/ZendaAdministradores';
 import ZendaUsuarios from '@/modules/zenda/ZendaUsuarios';
+import ZendaExploradorDatos from '@/modules/zenda/ZendaExploradorDatos';
+import ZendaParametrizacion from '@/modules/zenda/ZendaParametrizacion';
 import ZendaAuditoria from '@/modules/zenda/ZendaAuditoria';
+import ZendaLogsSistema from '@/modules/zenda/ZendaLogsSistema';
+import ZendaSoporteTecnico from '@/modules/zenda/ZendaSoporteTecnico';
 
 // Tenderito Module
 import TenderitoDashboard from '@/modules/tenderito/TenderitoDashboard';
@@ -64,7 +70,8 @@ export default function App() {
     <BrowserRouter>
       <ProjectProvider>
         <ProjectAuthProvider>
-          <Routes>
+          <SupportProvider>
+            <Routes>
             <Route path="/" element={<OrbitLayout />}>
               <Route index element={<OrbitHub />} />
               <Route path="settings" element={<ProjectSettings />} />
@@ -121,6 +128,14 @@ export default function App() {
                 }
               />
               <Route
+                path="zenda/organizaciones/:id"
+                element={
+                  <ProjectProtectedRoute>
+                    <ZendaOrganizacionDetalle />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
                 path="zenda/facturacion"
                 element={
                   <ProjectProtectedRoute>
@@ -145,10 +160,42 @@ export default function App() {
                 }
               />
               <Route
+                path="zenda/explorador"
+                element={
+                  <ProjectProtectedRoute>
+                    <ZendaExploradorDatos />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="zenda/parametrizacion"
+                element={
+                  <ProjectProtectedRoute>
+                    <ZendaParametrizacion />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
                 path="zenda/auditoria"
                 element={
                   <ProjectProtectedRoute>
                     <ZendaAuditoria />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="zenda/logs"
+                element={
+                  <ProjectProtectedRoute>
+                    <ZendaLogsSistema />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="zenda/soporte"
+                element={
+                  <ProjectProtectedRoute>
+                    <ZendaSoporteTecnico />
                   </ProjectProtectedRoute>
                 }
               />
@@ -205,7 +252,8 @@ export default function App() {
 
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
-          </Routes>
+            </Routes>
+          </SupportProvider>
           <Toaster
             position="top-right"
             theme="dark"
