@@ -35,6 +35,8 @@ export default function OrbitHub() {
       navigate('/zenda');
     } else if (proj.workspaceType === 'tenderito') {
       navigate('/tenderito');
+    } else if (proj.workspaceType === 'al-dia-colombia') {
+      navigate('/al-dia');
     } else {
       navigate('/dashboard');
     }

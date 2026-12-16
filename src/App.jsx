@@ -37,6 +37,12 @@ import TenderitoCuentas from '@/modules/tenderito/TenderitoCuentas';
 import TenderitoSuscripciones from '@/modules/tenderito/TenderitoSuscripciones';
 import TenderitoRatingAudit from '@/modules/tenderito/TenderitoRatingAudit';
 
+// Al Día Colombia Module
+import AlDiaDashboard from '@/modules/al-dia-colombia/AlDiaDashboard';
+import AlDiaPublicidad from '@/modules/al-dia-colombia/AlDiaPublicidad';
+import AlDiaAlertas from '@/modules/al-dia-colombia/AlDiaAlertas';
+import AlDiaParametrizacion from '@/modules/al-dia-colombia/AlDiaParametrizacion';
+
 function ProjectProtectedRoute({ children }) {
   const { activeProject } = useProject();
   const { isAuthenticated, loading } = useProjectAuth();
@@ -246,6 +252,40 @@ export default function App() {
                 element={
                   <ProjectProtectedRoute>
                     <TenderitoRatingAudit />
+                  </ProjectProtectedRoute>
+                }
+              />
+
+              {/* Al Día Colombia Workspace */}
+              <Route
+                path="al-dia"
+                element={
+                  <ProjectProtectedRoute>
+                    <AlDiaDashboard />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="al-dia/publicidad"
+                element={
+                  <ProjectProtectedRoute>
+                    <AlDiaPublicidad />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="al-dia/alertas"
+                element={
+                  <ProjectProtectedRoute>
+                    <AlDiaAlertas />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="al-dia/parametrizacion"
+                element={
+                  <ProjectProtectedRoute>
+                    <AlDiaParametrizacion />
                   </ProjectProtectedRoute>
                 }
               />

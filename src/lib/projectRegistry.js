@@ -46,8 +46,8 @@ export const DEFAULT_PROJECT_TEMPLATES = [
     supabaseUrl: (import.meta.env.VITE_ALDIA_SUPABASE_URL || '').trim(),
     anonKey: (import.meta.env.VITE_ALDIA_SUPABASE_ANON_KEY || '').trim(),
     authTable: null,
-    defaultEmail: (import.meta.env.VITE_ALDIA_DEFAULT_EMAIL || '').trim(),
-    workspaceType: 'generic',
+    defaultEmail: (import.meta.env.VITE_ALDIA_DEFAULT_EMAIL || 'support_adc@admin.com').trim(),
+    workspaceType: 'al-dia-colombia',
     favorite: false,
   },
 ];

@@ -17,6 +17,7 @@ const ICONS_MAP = {
 function getDefaultRouteForProject(proj) {
   if (proj.workspaceType === 'zenda') return '/zenda';
   if (proj.workspaceType === 'tenderito') return '/tenderito';
+  if (proj.workspaceType === 'al-dia-colombia') return '/al-dia';
   return '/dashboard';
 }
 

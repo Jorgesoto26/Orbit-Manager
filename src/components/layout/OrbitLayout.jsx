@@ -25,6 +25,7 @@ import {
   UserCheck,
   Sliders,
   LifeBuoy,
+  AlertTriangle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { SupportBanner } from '@/modules/zenda/components/SupportBanner';
@@ -44,7 +45,19 @@ export function OrbitLayout() {
     }
 
     if (activeProject.workspaceType === 'zenda') {
+      if (activeProject.workspaceType === 'al-dia-colombia') {
       return [
+        ...base,
+        { label: 'Dashboard', path: '/al-dia', icon: Activity, exact: true },
+        { label: 'Publicidad', path: '/al-dia/publicidad', icon: Megaphone },
+        { label: 'Parametrización', path: '/al-dia/parametrizacion', icon: Sliders },
+        { label: 'Decretos y Alertas', path: '/al-dia/alertas', icon: AlertTriangle },
+        { label: 'Explorador Datos', path: '/explorer', icon: Database },
+        { label: 'Ajustes', path: '/settings', icon: Settings },
+      ];
+    }
+
+    return [
         ...base,
         { label: 'Dashboard', path: '/zenda', icon: Activity, exact: true },
         { label: 'Organizaciones', path: '/zenda/organizaciones', icon: Building2 },
@@ -61,7 +74,19 @@ export function OrbitLayout() {
     }
 
     if (activeProject.workspaceType === 'tenderito') {
+      if (activeProject.workspaceType === 'al-dia-colombia') {
       return [
+        ...base,
+        { label: 'Dashboard', path: '/al-dia', icon: Activity, exact: true },
+        { label: 'Publicidad', path: '/al-dia/publicidad', icon: Megaphone },
+        { label: 'Parametrización', path: '/al-dia/parametrizacion', icon: Sliders },
+        { label: 'Decretos y Alertas', path: '/al-dia/alertas', icon: AlertTriangle },
+        { label: 'Explorador Datos', path: '/explorer', icon: Database },
+        { label: 'Ajustes', path: '/settings', icon: Settings },
+      ];
+    }
+
+    return [
         ...base,
         { label: 'Dashboard', path: '/tenderito', icon: Activity, exact: true },
         { label: 'Tenderos', path: '/tenderito/tenderos', icon: Store },
@@ -69,6 +94,18 @@ export function OrbitLayout() {
         { label: 'Auditoría Rating', path: '/tenderito/rating', icon: ShieldCheck },
         { label: 'Cuentas / Créditos', path: '/tenderito/cuentas', icon: CreditCard },
         { label: 'Suscripciones & Config', path: '/tenderito/suscripciones', icon: Megaphone },
+        { label: 'Explorador Datos', path: '/explorer', icon: Database },
+        { label: 'Ajustes', path: '/settings', icon: Settings },
+      ];
+    }
+
+    if (activeProject.workspaceType === 'al-dia-colombia') {
+      return [
+        ...base,
+        { label: 'Dashboard', path: '/al-dia', icon: Activity, exact: true },
+        { label: 'Publicidad', path: '/al-dia/publicidad', icon: Megaphone },
+        { label: 'Parametrización', path: '/al-dia/parametrizacion', icon: Sliders },
+        { label: 'Decretos y Alertas', path: '/al-dia/alertas', icon: AlertTriangle },
         { label: 'Explorador Datos', path: '/explorer', icon: Database },
         { label: 'Ajustes', path: '/settings', icon: Settings },
       ];
@@ -118,7 +155,7 @@ export function OrbitLayout() {
         <div className="flex items-center gap-3 sm:gap-5 min-w-0">
           {/* Active App Brand Logo or Orbit Hub Logo */}
           <NavLink
-            to={activeProject ? (activeProject.workspaceType === 'zenda' ? '/zenda' : activeProject.workspaceType === 'tenderito' ? '/tenderito' : '/dashboard') : '/'}
+            to={activeProject ? (activeProject.workspaceType === 'zenda' ? '/zenda' : activeProject.workspaceType === 'tenderito' ? '/tenderito' : activeProject.workspaceType === 'al-dia-colombia' ? '/al-dia' : '/dashboard') : '/'}
             className="flex items-center gap-2.5 shrink-0 group"
           >
             {activeLogo ? (
