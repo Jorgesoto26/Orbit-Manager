@@ -250,7 +250,7 @@ export default function AlDiaParametrizacion() {
       )
       .join('\n');
 
-    return `🚗 *PAUTA PUBLICITARIA EN AL DÍA COLOMBIA*\nLlega todos los días a miles de conductores que consultan Pico y Placa, cámaras de fotodetección, retenes y combustibles.\n\n📋 *PLANES Y TARIFAS VIGENTES:*\n${planLines}\n\n🎨 *FORMATOS DISPONIBLES:*\n1️⃣ *Banner Gráfico Completo:* Imagen horizontal *1024 × 320 px* (PNG/JPG) con diseño y texto incluido.\n2️⃣ *Tarjeta Patrocinada:* Logo cuadrado (*200 × 200 px*), título corto (máx. 45 chars) y descripción (máx. 95 chars).\n\n📲 *Datos para publicar:* ciudad(es), enlace de WhatsApp/web y mensaje predeterminado.`;
+    return `🚗 *PAUTA PUBLICITARIA EN AL DÍA COLOMBIA*\nLlega todos los días a miles de conductores que consultan Pico y Placa, cámaras de fotodetección, retenes y combustibles.\n\n📋 *PLANES Y TARIFAS VIGENTES:*\n${planLines}\n\n🎨 *FORMATOS DISPONIBLES (elige 1 de los 2):*\n1️⃣ *Banner Gráfico Completo:* Imagen horizontal de *1024 × 320 px* (PNG/JPG) con tu diseño y texto incluido.\n2️⃣ *Tarjeta con Logo + Texto:* Envíanos estos datos *por separado* (la app arma la tarjeta automáticamente):\n   • *Solo tu logo limpio* en imagen cuadrada (*200 × 200 px*, sin textos ni marcos adicionales).\n   • *Título corto* en texto (máx. 45 caracteres).\n   • *Descripción* en texto (máx. 95 caracteres).\n\n📲 *Datos adicionales para publicar:* ciudad(es), enlace de WhatsApp/web y mensaje predeterminado.`;
   };
 
   const buildAccountsText = () => {

@@ -291,7 +291,7 @@ export default function AlDiaPublicidad() {
                   Tarjeta con Logo + Texto
                 </div>
                 <p className="text-xs text-slate-400 mt-1">
-                  Logo cuadrado recomendado: <strong>200 × 200 px</strong> (PNG/JPG). Lleva título, descripción y texto de toque.
+                  <strong>Solo el logo limpio</strong> en imagen cuadrada: <strong>200 × 200 px</strong> (PNG/JPG, sin texto ni tarjeta dibujada). La app arma el título y descripción aparte.
                 </p>
               </button>
 
