@@ -4,6 +4,11 @@ import { createClient } from '@supabase/supabase-js';
  * Helpers for Tenderito subscription dates, formatting, and subscription_payments schema.
  */
 
+export const PLAN_PERIODICITY_SQL = `-- Ejecutar en el SQL Editor de tu proyecto Supabase de Tenderito
+alter table public.subscription_plans
+  add column if not exists billing_period text not null default 'monthly'
+    check (billing_period in ('monthly', 'quarterly', 'annual'));`;
+
 export const SUBSCRIPTION_PAYMENTS_SQL = `-- Ejecutar en el SQL Editor de tu proyecto Supabase de Tenderito
 create table if not exists public.subscription_payments (
   id uuid primary key default gen_random_uuid(),

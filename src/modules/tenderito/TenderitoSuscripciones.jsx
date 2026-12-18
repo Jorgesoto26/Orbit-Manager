@@ -23,14 +23,31 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import { toast } from 'sonner';
 import {
   SUBSCRIPTION_PAYMENTS_SQL,
+  PLAN_PERIODICITY_SQL,
   toPlainDateInput,
   plainDateToStartOfDayIso,
 } from './tenderitoHelpers';
 
+const BILLING_PERIOD_OPTIONS = [
+  { value: 'monthly', label: 'Mensual (1 mes)', suffix: '/mes' },
+  { value: 'quarterly', label: 'Trimestral (3 meses)', suffix: '/trimestre' },
+  { value: 'annual', label: 'Anual (12 meses)', suffix: '/año' },
+  { value: 'lifetime', label: 'Ilimitado / Vitalicio', suffix: ' · Vitalicio' },
+];
+
+const BILLING_PERIOD_LABELS = {
+  monthly: 'Mensual',
+  quarterly: 'Trimestral',
+  annual: 'Anual',
+  lifetime: 'Vitalicio',
+};
+
 const DURATION_LABELS = {
   '1_month': '1 mes',
   '3_months': '3 meses',
+  custom: 'Fecha específica',
   custom_date: 'Fecha específica',
+  vitalicio: 'Vitalicio',
 };
 
 const PAYMENT_METHODS = [
@@ -60,6 +77,7 @@ export default function TenderitoSuscripciones() {
     description: '',
     price: '0',
     price_text: '$0',
+    billing_period: 'monthly',
     customer_limit: '10',
     badge: '',
     sort_order: '1',
@@ -178,6 +196,7 @@ export default function TenderitoSuscripciones() {
       description: plan.description || '',
       price: String(plan.price ?? 0),
       price_text: plan.price_text || '',
+      billing_period: plan.billing_period || 'monthly',
       customer_limit: String(plan.customer_limit ?? 10),
       badge: plan.badge || '',
       sort_order: String(plan.sort_order ?? 1),
@@ -194,6 +213,7 @@ export default function TenderitoSuscripciones() {
       description: '',
       price: '0',
       price_text: '$0/mes',
+      billing_period: 'monthly',
       customer_limit: '100',
       badge: '',
       sort_order: String(plans.length + 1),
@@ -211,6 +231,7 @@ export default function TenderitoSuscripciones() {
         description: planForm.description.trim(),
         price: Number(planForm.price) || 0,
         price_text: planForm.price_text.trim() || formatCurrency(Number(planForm.price) || 0),
+        billing_period: planForm.billing_period || 'monthly',
         customer_limit: Math.max(0, parseInt(planForm.customer_limit, 10) || 0),
         badge: planForm.badge.trim() || null,
         sort_order: parseInt(planForm.sort_order, 10) || 0,
@@ -218,29 +239,42 @@ export default function TenderitoSuscripciones() {
         updated_at: new Date().toISOString(),
       };
 
-      if (editingPlan) {
-        const { error } = await supabaseClient
-          .from('subscription_plans')
-          .update(payload)
-          .eq('id', editingPlan.id);
-        if (error) throw error;
-        toast.success(`Plan "${payload.name}" actualizado`);
-      } else {
+      const saveOp = async (dataToSave) => {
+        if (editingPlan) {
+          return supabaseClient
+            .from('subscription_plans')
+            .update(dataToSave)
+            .eq('id', editingPlan.id);
+        }
         const cleanId = planForm.id
           .trim()
           .toLowerCase()
           .replace(/\s+/g, '_')
           .replace(/[^a-z0-9_-]/g, '');
         if (!cleanId) {
-          toast.error('Debes ingresar un identificador válido para el plan');
-          setSavingPlan(false);
-          return;
+          throw new Error('Debes ingresar un identificador válido para el plan');
         }
-        const { error } = await supabaseClient
+        return supabaseClient
           .from('subscription_plans')
-          .insert({ id: cleanId, ...payload });
-        if (error) throw error;
-        toast.success(`Plan "${payload.name}" creado`);
+          .insert({ id: cleanId, ...dataToSave });
+      };
+
+      const { error } = await saveOp(payload);
+      if (error) {
+        const msg = (error.message || '').toLowerCase();
+        if (msg.includes('billing_period')) {
+          const { billing_period: _ignored, ...fallbackPayload } = payload;
+          const { error: fbErr } = await saveOp(fallbackPayload);
+          if (fbErr) throw fbErr;
+          navigator.clipboard?.writeText(PLAN_PERIODICITY_SQL).catch(() => {});
+          toast.warning('Plan guardado sin periodicidad (falta columna en Supabase)', {
+            description: 'Se copió el SQL para agregar `billing_period` en subscription_plans.',
+          });
+        } else {
+          throw error;
+        }
+      } else {
+        toast.success(editingPlan ? `Plan "${payload.name}" actualizado` : `Plan "${payload.name}" creado`);
       }
 
       setPlanModalOpen(false);
@@ -497,7 +531,10 @@ export default function TenderitoSuscripciones() {
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between gap-2">
                   <CardTitle className="text-base">{plan.name}</CardTitle>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    <Badge variant="outline" className="text-[10px]">
+                      {BILLING_PERIOD_LABELS[plan.billing_period] || 'Mensual'}
+                    </Badge>
                     {plan.badge && (
                       <Badge variant="default" className="text-[10px]">
                         {plan.badge}
@@ -588,7 +625,7 @@ export default function TenderitoSuscripciones() {
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">
                   {filteredPayments.map((p) => {
-                    const expected = Number(p.expected_amount) || 0;
+                    const expected = Number(p.amount_expected ?? p.expected_amount) || 0;
                     const paid = Number(p.amount_paid) || 0;
                     const diff = paid - expected;
                     return (
@@ -832,10 +869,52 @@ export default function TenderitoSuscripciones() {
             />
           </div>
 
+          <fieldset>
+            <legend className="text-xs font-semibold text-slate-300 mb-2">
+              Periodicidad del Plan
+            </legend>
+            <div className="grid grid-cols-2 gap-2">
+              {BILLING_PERIOD_OPTIONS.map((opt) => {
+                const selected = planForm.billing_period === opt.value;
+                return (
+                  <label
+                    key={opt.value}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-medium cursor-pointer transition-colors text-center ${
+                      selected
+                        ? 'border-[var(--brand-primary)] bg-[#FFF1E5] text-[#E85D00]'
+                        : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="billing_period"
+                      value={opt.value}
+                      checked={selected}
+                      onChange={() => {
+                        const numericPrice = Number(planForm.price) || 0;
+                        const suggestedText =
+                          numericPrice > 0
+                            ? `${formatCurrency(numericPrice)}${opt.suffix}`
+                            : `$0${opt.suffix}`;
+                        setPlanForm({
+                          ...planForm,
+                          billing_period: opt.value,
+                          price_text: suggestedText,
+                        });
+                      }}
+                      className="accent-[var(--brand-primary)]"
+                    />
+                    <span>{opt.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="plan-price" className="text-xs font-semibold text-slate-300 block mb-1">
-                Precio Mensual Base (COP)
+                Precio del Periodo (COP)
               </label>
               <Input
                 id="plan-price"
@@ -900,7 +979,7 @@ export default function TenderitoSuscripciones() {
               type="checkbox"
               checked={planForm.is_active}
               onChange={(e) => setPlanForm({ ...planForm, is_active: e.target.checked })}
-              className="h-4 w-4 rounded border-slate-700 bg-slate-900 accent-indigo-500"
+              className="h-4 w-4 rounded border-slate-700 bg-slate-900 accent-[var(--brand-primary)]"
             />
             <label htmlFor="plan-active" className="text-xs text-slate-200 cursor-pointer">
               Plan activo y disponible
@@ -988,7 +1067,7 @@ export default function TenderitoSuscripciones() {
             <div className="flex justify-between">
               <span className="text-slate-400">Valor parametrizado:</span>
               <span className="text-slate-200">
-                {formatCurrency(editingPayment?.expected_amount)}
+                {formatCurrency(editingPayment?.amount_expected ?? editingPayment?.expected_amount)}
               </span>
             </div>
           </div>

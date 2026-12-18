@@ -308,22 +308,35 @@ export default function TenderitoTenderos() {
     return map;
   }, [plans]);
 
+  const isLifetimePlan = (planId) =>
+    planId === 'free' || plansMap[planId]?.billing_period === 'lifetime';
+
   const computeExpectedPrice = (planId, durationType) => {
-    if (planId === 'free') return 0;
+    if (isLifetimePlan(planId)) return 0;
     const plan = plansMap[planId];
     const basePrice = Number(plan?.price) || 0;
+    const period = plan?.billing_period || 'monthly';
+
+    if (period === 'annual') {
+      return basePrice;
+    }
+    if (period === 'quarterly') {
+      return durationType === '12_months' ? basePrice * 4 : basePrice;
+    }
     if (durationType === '3_months') return basePrice * 3;
+    if (durationType === '12_months') return basePrice * 12;
     return basePrice;
   };
 
   const computeEndDate = (planId, durationType, startDate, currentEndDate) => {
-    if (planId === 'free') return '';
+    if (isLifetimePlan(planId)) return '';
     if (durationType === '1_month') return addMonthsToPlainDate(startDate, 1);
     if (durationType === '3_months') return addMonthsToPlainDate(startDate, 3);
+    if (durationType === '12_months') return addMonthsToPlainDate(startDate, 12);
     return currentEndDate || addMonthsToPlainDate(startDate, 1);
   };
 
-  const openEditModal = (store, initialTab = 'info') => {
+  const openEditModal = (store, initialTab = 'plan') => {
     setEditingStore(store);
     setEditTab(initialTab);
     const today = getTodayPlainDate();
@@ -376,12 +389,19 @@ export default function TenderitoTenderos() {
   };
 
   const updatePlanOrDuration = (nextPlan, nextDuration, nextStartDate = formData.start_date) => {
-    const nextEnd = computeEndDate(nextPlan, nextDuration, nextStartDate, formData.end_date);
-    const nextExpected = computeExpectedPrice(nextPlan, nextDuration);
+    let resolvedDuration = nextDuration;
+    if (nextPlan !== formData.subscription_plan) {
+      const planPeriod = plansMap[nextPlan]?.billing_period;
+      if (planPeriod === 'annual') resolvedDuration = '12_months';
+      else if (planPeriod === 'quarterly') resolvedDuration = '3_months';
+      else if (planPeriod === 'monthly') resolvedDuration = defaultMonths === 3 ? '3_months' : '1_month';
+    }
+    const nextEnd = computeEndDate(nextPlan, resolvedDuration, nextStartDate, formData.end_date);
+    const nextExpected = computeExpectedPrice(nextPlan, resolvedDuration);
     setFormData((prev) => ({
       ...prev,
       subscription_plan: nextPlan,
-      duration_type: nextDuration,
+      duration_type: resolvedDuration,
       start_date: nextStartDate,
       end_date: nextEnd,
       amount_paid: amountManuallyEdited ? prev.amount_paid : String(nextExpected),
@@ -484,27 +504,24 @@ export default function TenderitoTenderos() {
           formData.duration_type
         );
         const paidAmount = Math.max(0, Number(formData.amount_paid) || 0);
-        const durationMonths =
-          formData.duration_type === '3_months'
-            ? 3
-            : formData.duration_type === '1_month'
-            ? 1
-            : null;
+        const dbDurationType =
+          formData.duration_type === '1_month' || formData.duration_type === '3_months'
+            ? formData.duration_type
+            : 'custom';
 
         const { error: payError } = await supabaseClient.from('subscription_payments').insert({
           store_id: editingStore.id,
           owner_id: editingStore.owner_id || null,
           plan_id: formData.subscription_plan,
-          duration_type: formData.duration_type,
-          duration_months: durationMonths,
+          duration_type: dbDurationType,
           period_start: startIso,
           period_end: endIso,
-          expected_amount: expectedAmount,
+          amount_expected: expectedAmount,
           amount_paid: paidAmount,
           payment_method: formData.payment_method,
           notes: formData.notes.trim() || null,
           paid_at: new Date().toISOString(),
-          created_by: user?.id || null,
+          recorded_by: user?.id || null,
         });
 
         if (payError) {
@@ -675,7 +692,7 @@ export default function TenderitoTenderos() {
               <Button
                 size="sm"
                 onClick={() => openEditModal(selectedStore, 'plan')}
-                className="h-9 bg-emerald-600 hover:bg-emerald-500 text-white">
+                className="h-9 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white">
                 <CreditCard className="h-3.5 w-3.5 mr-1.5" />
                 Gestionar Plan
               </Button>
@@ -881,7 +898,7 @@ export default function TenderitoTenderos() {
                           onClick={() => setClientBalanceFilter(tab.key)}
                           className={`px-2.5 py-1 rounded-md font-semibold transition-colors ${
                             clientBalanceFilter === tab.key
-                              ? 'bg-emerald-600 text-white'
+                              ? 'bg-[var(--brand-primary)] text-white'
                               : 'text-slate-400 hover:text-white'
                           }`}>
                           {tab.label}
@@ -1105,6 +1122,18 @@ export default function TenderitoTenderos() {
         <div className="flex items-center gap-2 mb-4 p-1 rounded-xl bg-slate-950 border border-slate-800">
           <button
             type="button"
+            onClick={() => setEditTab('plan')}
+            className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+              editTab === 'plan'
+                ? 'bg-[var(--brand-primary)] text-white shadow'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <CreditCard className="h-3.5 w-3.5" />
+            Plan y Membresía
+          </button>
+          <button
+            type="button"
             onClick={() => setEditTab('info')}
             className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
               editTab === 'info'
@@ -1114,18 +1143,6 @@ export default function TenderitoTenderos() {
           >
             <Store className="h-3.5 w-3.5" />
             Datos del Negocio
-          </button>
-          <button
-            type="button"
-            onClick={() => setEditTab('plan')}
-            className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
-              editTab === 'plan'
-                ? 'bg-emerald-600 text-white shadow'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <CreditCard className="h-3.5 w-3.5" />
-            Plan y Membresía
           </button>
         </div>
 
@@ -1257,44 +1274,8 @@ export default function TenderitoTenderos() {
                 </div>
               </div>
 
-              {formData.subscription_plan !== 'free' && (
+              {!isLifetimePlan(formData.subscription_plan) && (
                 <div className="space-y-4 p-3.5 rounded-xl bg-slate-950/60 border border-slate-800">
-                  <fieldset>
-                    <legend className="text-xs font-semibold text-slate-300 mb-2">
-                      Duración de la Suscripción
-                    </legend>
-                    <div className="grid grid-cols-3 gap-2">
-                      {[
-                        { value: '1_month', label: '1 Mes' },
-                        { value: '3_months', label: '3 Meses' },
-                        { value: 'custom_date', label: 'Fecha específica' },
-                      ].map((opt) => {
-                        const selected = formData.duration_type === opt.value;
-                        return (
-                          <label
-                            key={opt.value}
-                            className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium cursor-pointer transition-colors ${
-                              selected
-                                ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                                : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="duration_type"
-                              value={opt.value}
-                              checked={selected}
-                              onChange={() =>
-                                updatePlanOrDuration(formData.subscription_plan, opt.value)
-                              }
-                              className="accent-emerald-500"
-                            />
-                            <span>{opt.label}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>

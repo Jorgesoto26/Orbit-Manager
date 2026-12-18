@@ -38,15 +38,16 @@ export const BRAND_THEMES = {
     name: 'Tenderito',
     subtitle: 'Tienda de Barrio',
     logo: '/brands/tenderito.png',
-    // Official Tenderito Warm Orange + Deep Navy-Slate
+    isLight: true,
+    // Official Tenderito Warm Orange + Light Background (#F7F9FC)
     primary: '#FF6B00',
     primaryHover: '#E85D00',
     accent: '#16834A',
-    bg: '#0D1522',
-    surface: '#142033',
-    border: 'rgba(255, 107, 0, 0.25)',
-    glow: 'rgba(255, 107, 0, 0.28)',
-    badgeText: '#FDBA74',
+    bg: '#F7F9FC',
+    surface: '#FFFFFF',
+    border: '#E8EDF3',
+    glow: 'rgba(255, 107, 0, 0.16)',
+    badgeText: '#E85D00',
   },
   'al-dia-colombia': {
     key: 'al-dia-colombia',

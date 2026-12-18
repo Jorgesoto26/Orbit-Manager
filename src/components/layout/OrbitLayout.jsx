@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useProject } from '@/context/ProjectContext';
 import { useProjectAuth } from '@/context/ProjectAuthContext';
 import { ProjectSwitcherModal } from '@/components/layout/ProjectSwitcherModal';
+import { TenderitoBrandCircles } from '@/components/layout/TenderitoBrandCircles';
 import {
   LayoutGrid,
   Database,
@@ -125,16 +126,22 @@ export function OrbitLayout() {
 
   return (
     <div
-      className="min-h-screen text-slate-100 flex flex-col antialiased relative"
+      className={`min-h-screen flex flex-col antialiased relative ${
+        brandTheme.isLight ? 'text-[#142033]' : 'text-slate-100'
+      }`}
       style={{ backgroundColor: brandTheme.bg }}
     >
-      {/* Subtle ambient brand glow at top */}
-      <div
-        className="pointer-events-none fixed inset-x-0 top-0 h-48 opacity-35 blur-3xl z-0"
-        style={{
-          background: `radial-gradient(ellipse at 50% 0%, ${brandTheme.glow}, transparent 70%)`,
-        }}
-      />
+      {/* Tenderito decorative circles background */}
+      {activeProject?.workspaceType === 'tenderito' ? (
+        <TenderitoBrandCircles />
+      ) : (
+        <div
+          className="pointer-events-none fixed inset-x-0 top-0 h-48 opacity-35 blur-3xl z-0"
+          style={{
+            background: `radial-gradient(ellipse at 50% 0%, ${brandTheme.glow}, transparent 70%)`,
+          }}
+        />
+      )}
 
       {/* TOPBAR / HEADER */}
       <header

@@ -471,7 +471,7 @@ export default function TenderitoRatingAudit() {
                       onClick={handleShareWhatsApp}
                       loading={sharingWa}
                       disabled={!customer.phone}
-                      className="h-11 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-2 shadow-lg shadow-emerald-950/40 disabled:opacity-40">
+                      className="h-11 px-4 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white font-bold flex items-center gap-2 shadow-lg disabled:opacity-40">
                       <WhatsAppIcon className="h-4 w-4 fill-current" />
                       Enviar gráfico y explicación por WhatsApp
                     </Button>

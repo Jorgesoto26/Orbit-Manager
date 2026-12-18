@@ -45,13 +45,14 @@
   }
 
   [data-brand="tenderito"] {
+    color-scheme: light;
     --brand-primary: #FF6B00;
     --brand-primary-hover: #E85D00;
     --brand-accent: #16834A;
-    --brand-bg: #0D1522;
-    --brand-surface: #142033;
-    --brand-border: rgba(255, 107, 0, 0.25);
-    --brand-glow: rgba(255, 107, 0, 0.28);
+    --brand-bg: #F7F9FC;
+    --brand-surface: #FFFFFF;
+    --brand-border: #E8EDF3;
+    --brand-glow: rgba(255, 107, 0, 0.16);
   }
 
   [data-brand="al-dia-colombia"] {
@@ -111,4 +112,88 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.4);
+}
+
+/* ── Tenderito Light Theme Overrides ── */
+[data-brand="tenderito"] body {
+  color: #142033;
+}
+
+[data-brand="tenderito"] .text-white {
+  color: #142033;
+}
+
+[data-brand="tenderito"] .text-slate-100,
+[data-brand="tenderito"] .text-slate-200 {
+  color: #142033;
+}
+
+[data-brand="tenderito"] .text-slate-300 {
+  color: #334155;
+}
+
+[data-brand="tenderito"] .text-slate-400,
+[data-brand="tenderito"] .text-slate-500 {
+  color: #52647D;
+}
+
+[data-brand="tenderito"] .bg-slate-900,
+[data-brand="tenderito"] .bg-slate-900\/50,
+[data-brand="tenderito"] .bg-slate-900\/60,
+[data-brand="tenderito"] .bg-slate-900\/80,
+[data-brand="tenderito"] .bg-slate-900\/90 {
+  background-color: #FFFFFF;
+}
+
+[data-brand="tenderito"] .bg-slate-950,
+[data-brand="tenderito"] .bg-slate-950\/60,
+[data-brand="tenderito"] .bg-slate-950\/70,
+[data-brand="tenderito"] .bg-slate-950\/80,
+[data-brand="tenderito"] .bg-slate-950\/90 {
+  background-color: #F1F5F9;
+}
+
+[data-brand="tenderito"] .bg-slate-800,
+[data-brand="tenderito"] .bg-slate-800\/40,
+[data-brand="tenderito"] .bg-slate-800\/80 {
+  background-color: #F1F5F9;
+}
+
+[data-brand="tenderito"] .border-slate-800,
+[data-brand="tenderito"] .border-slate-800\/80,
+[data-brand="tenderito"] .border-slate-700 {
+  border-color: #E8EDF3;
+}
+
+[data-brand="tenderito"] .divide-slate-800\/60 > :not(:last-child) {
+  border-color: #E8EDF3;
+}
+
+[data-brand="tenderito"] .hover\:bg-slate-800:hover,
+[data-brand="tenderito"] .hover\:bg-slate-800\/40:hover,
+[data-brand="tenderito"] .hover\:bg-slate-800\/80:hover,
+[data-brand="tenderito"] .hover\:bg-slate-900\/70:hover {
+  background-color: #FFF1E5;
+}
+
+[data-brand="tenderito"] .hover\:text-white:hover {
+  color: #142033;
+}
+
+/* Keep white text on primary/destructive buttons and active nav links */
+[data-brand="tenderito"] button.bg-\[var\(--brand-primary\)\],
+[data-brand="tenderito"] button.bg-red-600,
+[data-brand="tenderito"] button.bg-emerald-600,
+[data-brand="tenderito"] a.text-white {
+  color: #FFFFFF;
+}
+
+[data-brand="tenderito"] .bg-emerald-600,
+[data-brand="tenderito"] .bg-cyan-600 {
+  background-color: #FF6B00;
+  color: #FFFFFF;
+}
+
+[data-brand="tenderito"] .hover\:bg-emerald-500:hover {
+  background-color: #E85D00;
 }
