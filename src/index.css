@@ -35,13 +35,14 @@
   }
 
   [data-brand="zenda"] {
+    color-scheme: light;
     --brand-primary: #EE272D;
     --brand-primary-hover: #D81E24;
-    --brand-accent: #C9A86A;
-    --brand-bg: #121213;
-    --brand-surface: #1E1E1F;
-    --brand-border: rgba(238, 39, 45, 0.24);
-    --brand-glow: rgba(238, 39, 45, 0.28);
+    --brand-accent: #1E1E1F;
+    --brand-bg: #F4F5F7;
+    --brand-surface: rgba(255, 255, 255, 0.88);
+    --brand-border: #D8DCE4;
+    --brand-glow: rgba(238, 39, 45, 0.16);
   }
 
   [data-brand="tenderito"] {
@@ -119,10 +120,8 @@ body {
   color: #142033;
 }
 
-[data-brand="tenderito"] .text-white {
-  color: #142033;
-}
-
+[data-brand="tenderito"] .text-white,
+[data-brand="tenderito"] .text-slate-50,
 [data-brand="tenderito"] .text-slate-100,
 [data-brand="tenderito"] .text-slate-200 {
   color: #142033;
@@ -137,25 +136,12 @@ body {
   color: #52647D;
 }
 
-[data-brand="tenderito"] .bg-slate-900,
-[data-brand="tenderito"] .bg-slate-900\/50,
-[data-brand="tenderito"] .bg-slate-900\/60,
-[data-brand="tenderito"] .bg-slate-900\/80,
-[data-brand="tenderito"] .bg-slate-900\/90 {
+[data-brand="tenderito"] [class*="bg-slate-900"] {
   background-color: #FFFFFF;
 }
 
-[data-brand="tenderito"] .bg-slate-950,
-[data-brand="tenderito"] .bg-slate-950\/60,
-[data-brand="tenderito"] .bg-slate-950\/70,
-[data-brand="tenderito"] .bg-slate-950\/80,
-[data-brand="tenderito"] .bg-slate-950\/90 {
-  background-color: #F1F5F9;
-}
-
-[data-brand="tenderito"] .bg-slate-800,
-[data-brand="tenderito"] .bg-slate-800\/40,
-[data-brand="tenderito"] .bg-slate-800\/80 {
+[data-brand="tenderito"] [class*="bg-slate-950"],
+[data-brand="tenderito"] [class*="bg-slate-800"] {
   background-color: #F1F5F9;
 }
 
@@ -176,15 +162,127 @@ body {
   background-color: #FFF1E5;
 }
 
-[data-brand="tenderito"] .hover\:text-white:hover {
+[data-brand="tenderito"] .hover\:text-white:hover,
+[data-brand="zenda"] .hover\:text-white:hover {
   color: #142033;
+}
+
+/* ── Zenda (Zendapp) Light Glassmorphism Overrides ── */
+[data-brand="zenda"] body {
+  color: #1E1E1F;
+}
+
+[data-brand="zenda"] .text-white,
+[data-brand="zenda"] .text-slate-50,
+[data-brand="zenda"] .text-slate-100,
+[data-brand="zenda"] .text-slate-200 {
+  color: #1E1E1F;
+}
+
+[data-brand="zenda"] .text-slate-300 {
+  color: #374151;
+}
+
+[data-brand="zenda"] .text-slate-400,
+[data-brand="zenda"] .text-slate-500 {
+  color: #555E6D;
+}
+
+[data-brand="zenda"] [class*="bg-slate-900"] {
+  background-color: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+}
+
+[data-brand="zenda"] [class*="bg-slate-950"],
+[data-brand="zenda"] [class*="bg-slate-800"] {
+  background-color: rgba(248, 249, 250, 0.85);
+}
+
+[data-brand="zenda"] .border-slate-800,
+[data-brand="zenda"] .border-slate-800\/80,
+[data-brand="zenda"] .border-slate-700,
+[data-brand="zenda"] .divide-slate-800\/60 > :not(:last-child) {
+  border-color: #D8DCE4;
+}
+
+[data-brand="zenda"] .hover\:bg-slate-800:hover,
+[data-brand="zenda"] .hover\:bg-slate-800\/40:hover,
+[data-brand="zenda"] .hover\:bg-slate-800\/80:hover,
+[data-brand="zenda"] .hover\:bg-slate-900\/70:hover {
+  background-color: #FEECEC;
+}
+
+[data-brand="zenda"] button.bg-\[var\(--brand-primary\)\],
+[data-brand="zenda"] button.bg-red-600,
+[data-brand="zenda"] aside a.text-white,
+[data-brand="zenda"] nav a.text-white {
+  color: #FFFFFF;
+}
+
+/* ── High-contrast pastel text overrides for Light Themes (Tenderito & Zenda) ── */
+[data-brand="tenderito"] .text-amber-100,
+[data-brand="tenderito"] .text-amber-200,
+[data-brand="tenderito"] .text-amber-200\/80,
+[data-brand="tenderito"] .text-amber-200\/90,
+[data-brand="tenderito"] .text-amber-300,
+[data-brand="tenderito"] .text-amber-300\/80,
+[data-brand="tenderito"] .text-amber-300\/90,
+[data-brand="zenda"] .text-amber-100,
+[data-brand="zenda"] .text-amber-200,
+[data-brand="zenda"] .text-amber-200\/80,
+[data-brand="zenda"] .text-amber-200\/90,
+[data-brand="zenda"] .text-amber-300,
+[data-brand="zenda"] .text-amber-300\/80,
+[data-brand="zenda"] .text-amber-300\/90 {
+  color: #92400E;
+}
+
+[data-brand="tenderito"] .text-emerald-200,
+[data-brand="tenderito"] .text-emerald-300,
+[data-brand="zenda"] .text-emerald-200,
+[data-brand="zenda"] .text-emerald-300 {
+  color: #065F46;
+}
+
+[data-brand="tenderito"] .text-cyan-200,
+[data-brand="tenderito"] .text-cyan-300,
+[data-brand="zenda"] .text-cyan-200,
+[data-brand="zenda"] .text-cyan-300 {
+  color: #0E7490;
+}
+
+[data-brand="tenderito"] .text-blue-200,
+[data-brand="tenderito"] .text-blue-300,
+[data-brand="zenda"] .text-blue-200,
+[data-brand="zenda"] .text-blue-300 {
+  color: #1D4ED8;
+}
+
+[data-brand="tenderito"] .text-indigo-200,
+[data-brand="tenderito"] .text-indigo-300,
+[data-brand="zenda"] .text-indigo-200,
+[data-brand="zenda"] .text-indigo-300 {
+  color: #4338CA;
+}
+
+[data-brand="tenderito"] .text-rose-200,
+[data-brand="tenderito"] .text-rose-300,
+[data-brand="tenderito"] .text-red-200,
+[data-brand="tenderito"] .text-red-300,
+[data-brand="zenda"] .text-rose-200,
+[data-brand="zenda"] .text-rose-300,
+[data-brand="zenda"] .text-red-200,
+[data-brand="zenda"] .text-red-300 {
+  color: #B91C1C;
 }
 
 /* Keep white text on primary/destructive buttons and active nav links */
 [data-brand="tenderito"] button.bg-\[var\(--brand-primary\)\],
 [data-brand="tenderito"] button.bg-red-600,
 [data-brand="tenderito"] button.bg-emerald-600,
-[data-brand="tenderito"] a.text-white {
+[data-brand="tenderito"] button.bg-cyan-600,
+[data-brand="tenderito"] aside a.text-white,
+[data-brand="tenderito"] nav a.text-white {
   color: #FFFFFF;
 }
 

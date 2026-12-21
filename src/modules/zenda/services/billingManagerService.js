@@ -1,5 +1,22 @@
 import { supabase } from '@/modules/zenda/lib/zendaClient';
+import { getBillingCutoffContext } from '@/modules/zenda/lib/billingCutoff';
 import { logAuditAction } from './auditoriaService';
+
+/**
+ * Obtener detalle de rutas / vendedores de una organización para desglose de facturación
+ */
+export async function getOrganizationRoutesBreakdown(organizacionId) {
+  if (!organizacionId) return [];
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, nombre, apellido, email, telefono, rol, activo, created_at')
+    .eq('organizacion_id', organizacionId)
+    .neq('rol', 'admin')
+    .order('created_at', { ascending: true });
+
+  if (error) throw error;
+  return data || [];
+}
 
 /**
  * Obtener facturas pendientes de aprobación (Bandeja de Validación)
@@ -433,7 +450,11 @@ export async function validarPagoManager({
  * Generar Factura Mensual Manualmente para una Organización
  */
 export async function generarFacturaManual({ orgId, fechaCorte = null }) {
-  const cutoff = fechaCorte || new Date().toISOString().split('T')[0];
+  const { lastCutoff } = getBillingCutoffContext();
+  const y = lastCutoff.getFullYear();
+  const m = String(lastCutoff.getMonth() + 1).padStart(2, '0');
+  const d = String(lastCutoff.getDate()).padStart(2, '0');
+  const cutoff = fechaCorte || `${y}-${m}-${d}`;
 
   const { data, error } = await supabase.rpc('billing_generar_factura_mensual', {
     p_org_id: orgId,

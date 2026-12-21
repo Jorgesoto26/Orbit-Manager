@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { useBillingManager } from '@/modules/zenda/hooks/useBillingManager';
 import { BillingComprobanteModal } from '@/modules/zenda/components/billing/BillingComprobanteModal';
+import { BillingRoutesDetailModal } from '@/modules/zenda/components/billing/BillingRoutesDetailModal';
 import { BillingMigrationBanner } from '@/modules/zenda/components/billing/BillingMigrationBanner';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 
@@ -25,6 +26,7 @@ export default function BillingApprovalsView() {
 
   const [invoices, setInvoices] = useState([]);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
+  const [routesModalOrg, setRoutesModalOrg] = useState(null);
 
   const loadData = useCallback(async () => {
     const res = await fetchPendingApprovals();
@@ -166,14 +168,24 @@ export default function BillingApprovalsView() {
                 </div>
               </div>
 
-              <Button
-                variant="default"
-                className="w-full font-bold text-xs h-10"
-                onClick={() => setSelectedInvoice(inv)}
-              >
-                Revisar Soporte y Validar
-                <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
-              </Button>
+              <div className="flex flex-col gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full text-xs h-9"
+                  onClick={() => setRoutesModalOrg(inv)}
+                >
+                  Ver Detalle de Rutas ({inv.num_vendedores})
+                </Button>
+                <Button
+                  variant="default"
+                  className="w-full font-bold text-xs h-10"
+                  onClick={() => setSelectedInvoice(inv)}
+                >
+                  Revisar Soporte y Validar
+                  <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
+                </Button>
+              </div>
             </Card>
           ))}
         </div>
@@ -185,6 +197,14 @@ export default function BillingApprovalsView() {
         invoice={selectedInvoice}
         onValidate={handleValidate}
         actionLoading={actionLoading}
+      />
+
+      <BillingRoutesDetailModal
+        isOpen={Boolean(routesModalOrg)}
+        onClose={() => setRoutesModalOrg(null)}
+        organizacionId={routesModalOrg?.organizacion_id}
+        organizacionNombre={routesModalOrg?.organizacion_nombre}
+        tarifaRuta={routesModalOrg?.precio_unitario || 40000}
       />
     </div>
   );

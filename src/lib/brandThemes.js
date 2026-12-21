@@ -23,15 +23,16 @@ export const BRAND_THEMES = {
     name: 'Zenda',
     subtitle: 'Fintech / ERP',
     logo: '/brands/zenda.png',
-    // Official Zendapp Scarlet + Carbon + Gold accents
+    isLight: true,
+    // Official Zendapp Scarlet + Glassmorphism Light + Carbon (#1E1E1F)
     primary: '#EE272D',
     primaryHover: '#D81E24',
-    accent: '#C9A86A',
-    bg: '#121213',
-    surface: '#1E1E1F',
-    border: 'rgba(238, 39, 45, 0.24)',
-    glow: 'rgba(238, 39, 45, 0.28)',
-    badgeText: '#FCA5A5',
+    accent: '#1E1E1F',
+    bg: '#F4F5F7',
+    surface: 'rgba(255, 255, 255, 0.88)',
+    border: '#D8DCE4',
+    glow: 'rgba(238, 39, 45, 0.16)',
+    badgeText: '#EE272D',
   },
   tenderito: {
     key: 'tenderito',

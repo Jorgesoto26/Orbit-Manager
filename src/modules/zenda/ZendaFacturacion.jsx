@@ -4,7 +4,10 @@ import {
   FileCheck2,
   Building2,
   Receipt,
+  Calendar,
 } from 'lucide-react';
+import { getBillingCutoffContext } from '@/modules/zenda/lib/billingCutoff';
+import { formatDate } from '@/lib/utils';
 import BillingApprovalsView from '@/modules/zenda/pages/billing/BillingApprovalsView';
 import BillingOrganizationsView from '@/modules/zenda/pages/billing/BillingOrganizationsView';
 import { getPendingApprovals } from '@/modules/zenda/services/billingManagerService';
@@ -13,6 +16,7 @@ export default function ZendaFacturacion() {
   const [searchParams, setSearchParams] = useSearchParams();
   const currentTab = searchParams.get('tab') || 'aprobaciones';
   const [pendingCount, setPendingCount] = useState(0);
+  const { lastCutoff, nextCutoff } = getBillingCutoffContext();
 
   useEffect(() => {
     let isMounted = true;
@@ -48,6 +52,19 @@ export default function ZendaFacturacion() {
               Monitoreo de suscripciones mensuales ($40.000 COP / ruta activa) y validación de transferencias bancarias.
             </p>
           </div>
+        </div>
+
+        <div className="mb-4 p-3 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-slate-300">
+            <Calendar className="h-4 w-4 text-[var(--brand-primary)] shrink-0" />
+            <span>
+              <strong>Regla de Corte (Día 28 · Mes Vencido):</strong> Último corte cerrado el{' '}
+              <strong className="text-white">{formatDate(lastCutoff)}</strong>.
+            </span>
+          </div>
+          <span className="text-[11px] text-slate-400">
+            Rutas creadas después del {formatDate(lastCutoff)} entran en el próximo corte ({formatDate(nextCutoff)}).
+          </span>
         </div>
 
         <div className="flex items-center gap-4 sm:gap-6 border-b border-slate-800 overflow-x-auto no-scrollbar whitespace-nowrap">

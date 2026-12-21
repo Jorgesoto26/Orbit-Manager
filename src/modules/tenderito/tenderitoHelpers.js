@@ -6,8 +6,14 @@ import { createClient } from '@supabase/supabase-js';
 
 export const PLAN_PERIODICITY_SQL = `-- Ejecutar en el SQL Editor de tu proyecto Supabase de Tenderito
 alter table public.subscription_plans
-  add column if not exists billing_period text not null default 'monthly'
-    check (billing_period in ('monthly', 'quarterly', 'annual'));`;
+  add column if not exists billing_period text not null default 'monthly';
+
+alter table public.subscription_plans
+  drop constraint if exists subscription_plans_billing_period_check;
+
+alter table public.subscription_plans
+  add constraint subscription_plans_billing_period_check
+    check (billing_period in ('monthly', 'quarterly', 'annual', 'lifetime'));`;
 
 export const SUBSCRIPTION_PAYMENTS_SQL = `-- Ejecutar en el SQL Editor de tu proyecto Supabase de Tenderito
 create table if not exists public.subscription_payments (

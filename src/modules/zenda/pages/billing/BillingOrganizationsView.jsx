@@ -15,6 +15,7 @@ import { useBillingManager } from '@/modules/zenda/hooks/useBillingManager';
 import { BillingComprobanteModal } from '@/modules/zenda/components/billing/BillingComprobanteModal';
 import { BillingManualInvoiceModal } from '@/modules/zenda/components/billing/BillingManualInvoiceModal';
 import { BillingHistoryModal } from '@/modules/zenda/components/billing/BillingHistoryModal';
+import { BillingRoutesDetailModal } from '@/modules/zenda/components/billing/BillingRoutesDetailModal';
 import { BillingMigrationBanner } from '@/modules/zenda/components/billing/BillingMigrationBanner';
 import { ESTADOS_MOROSIDAD_BADGES } from '@/modules/zenda/lib/constants';
 import { formatCurrency, formatDate } from '@/lib/utils';
@@ -36,6 +37,7 @@ export default function BillingOrganizationsView() {
   const [selectedOrgForInvoice, setSelectedOrgForInvoice] = useState(null);
   const [selectedOrgForHistory, setSelectedOrgForHistory] = useState(null);
   const [selectedInvoiceForReview, setSelectedInvoiceForReview] = useState(null);
+  const [selectedOrgForRoutes, setSelectedOrgForRoutes] = useState(null);
 
   const loadData = useCallback(async () => {
     const res = await fetchOrganizationsBilling();
@@ -380,6 +382,16 @@ export default function BillingOrganizationsView() {
                             size="sm"
                             variant="ghost"
                             className="text-xs h-7 px-2 text-slate-400 hover:text-blue-400"
+                            onClick={() => setSelectedOrgForRoutes(org)}
+                            title="Ver detalle de rutas y corte"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </Button>
+
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-xs h-7 px-2 text-slate-400 hover:text-blue-400"
                             onClick={() => setSelectedOrgForHistory(org)}
                             title="Ver historial de facturas"
                           >
@@ -417,6 +429,14 @@ export default function BillingOrganizationsView() {
         onClose={() => setSelectedOrgForHistory(null)}
         org={selectedOrgForHistory}
         onReviewReceipt={(inv) => setSelectedInvoiceForReview(inv)}
+      />
+
+      <BillingRoutesDetailModal
+        isOpen={Boolean(selectedOrgForRoutes)}
+        onClose={() => setSelectedOrgForRoutes(null)}
+        organizacionId={selectedOrgForRoutes?.organizacion_id}
+        organizacionNombre={selectedOrgForRoutes?.organizacion_nombre}
+        tarifaRuta={selectedOrgForRoutes?.tarifa_ruta || 40000}
       />
 
       <BillingComprobanteModal

@@ -131,9 +131,21 @@ export function OrbitLayout() {
       }`}
       style={{ backgroundColor: brandTheme.bg }}
     >
-      {/* Tenderito decorative circles background */}
+      {/* Brand decorative background */}
       {activeProject?.workspaceType === 'tenderito' ? (
         <TenderitoBrandCircles />
+      ) : activeProject?.workspaceType === 'zenda' ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-95 flex items-center justify-center"
+          style={{ backgroundImage: "url('/brands/zenda-bg.png')" }}
+        >
+          <img
+            src="/brands/zenda.png"
+            alt=""
+            className="w-64 h-64 sm:w-80 sm:h-80 object-contain opacity-[0.08] select-none"
+          />
+        </div>
       ) : (
         <div
           className="pointer-events-none fixed inset-x-0 top-0 h-48 opacity-35 blur-3xl z-0"

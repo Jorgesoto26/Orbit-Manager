@@ -45,7 +45,13 @@ export default function OrbitHub() {
   return (
     <div className="space-y-6 sm:space-y-8 max-w-7xl mx-auto">
       {/* HERO BANNER */}
-      <div className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 p-6 sm:p-8 shadow-2xl">
+      <div
+        className="relative overflow-hidden rounded-3xl border p-6 sm:p-8 shadow-2xl"
+        style={{
+          backgroundColor: 'var(--brand-surface)',
+          borderColor: 'var(--brand-border)',
+        }}
+      >
         <div className="absolute top-0 right-0 -mr-16 -mt-16 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">

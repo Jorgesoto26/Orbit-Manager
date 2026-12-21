@@ -28,6 +28,7 @@ import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
+import { formatDate } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Switch } from '@/components/ui/Switch';
 import {
@@ -614,6 +615,11 @@ export default function ZendaUsuarios() {
                                             <span>{adm.telefono}</span>
                                           </div>
                                         )}
+                                        {adm.created_at && (
+                                          <span className="text-[11px] text-slate-400">
+                                            • Creado: {formatDate(adm.created_at)}
+                                          </span>
+                                        )}
                                       </div>
                                     </div>
                                   </div>
@@ -734,6 +740,11 @@ export default function ZendaUsuarios() {
                                                   <span className="text-[10px] text-slate-500 italic">
                                                     Sin correo
                                                   </span>
+                                                )}
+                                                {u.created_at && (
+                                                  <div className="text-[10px] text-slate-400 mt-0.5">
+                                                    Creado: {formatDate(u.created_at)}
+                                                  </div>
                                                 )}
                                               </div>
                                             </div>
@@ -993,6 +1004,11 @@ export default function ZendaUsuarios() {
                                 <span className="text-[11px] text-slate-500 italic">
                                   Sin correo registrado
                                 </span>
+                              )}
+                              {u.created_at && (
+                                <div className="text-[10px] text-slate-400 mt-0.5">
+                                  Creado: {formatDate(u.created_at)}
+                                </div>
                               )}
                             </div>
                           </div>

@@ -106,8 +106,8 @@ export function BillingComprobanteModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md">
-      <div className="relative z-50 w-full max-w-4xl bg-slate-900 rounded-2xl shadow-2xl border border-slate-800 flex flex-col max-h-[92vh] overflow-hidden text-slate-100">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md">
+      <div className="relative z-[70] w-full max-w-4xl bg-slate-900 rounded-2xl shadow-2xl border border-slate-800 flex flex-col max-h-[92vh] overflow-hidden text-slate-100">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-800 px-4 sm:px-6 py-3 sm:py-4 bg-slate-900/70">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
@@ -317,7 +317,26 @@ export function BillingComprobanteModal({
             </div>
 
             <div className="pt-3 border-t border-slate-800 space-y-2">
-              {confirmReject ? (
+              {['pagado', 'pagada', 'aprobado', 'aprobada', 'rechazado', 'rechazada'].includes(
+                (invoice.estado || '').toLowerCase()
+              ) ? (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  {['rechazado', 'rechazada'].includes((invoice.estado || '').toLowerCase()) ? (
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-xs font-bold text-red-400">
+                      <AlertTriangle className="h-4 w-4 shrink-0" />
+                      <span>Estado: Comprobante Rechazado</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-400">
+                      <Check className="h-4 w-4 shrink-0" />
+                      <span>Estado: Pago Aprobado ({invoice.estado})</span>
+                    </div>
+                  )}
+                  <Button type="button" variant="outline" size="sm" onClick={onClose}>
+                    Cerrar
+                  </Button>
+                </div>
+              ) : confirmReject ? (
                 <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3 space-y-2">
                   <div className="flex items-start gap-2 text-xs text-red-300">
                     <AlertTriangle className="h-4 w-4 text-red-400 shrink-0 mt-0.5" />

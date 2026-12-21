@@ -420,12 +420,13 @@ export default function TenderitoClientes() {
     );
   });
 
-  if (selectedCustomer) {
-    const waUrl = selectedCustomer.phone
-      ? buildWhatsAppUrl(selectedCustomer.phone, `Hola ${selectedCustomer.name}, te saludamos de Tenderito.`)
-      : null;
+  const waUrl = selectedCustomer?.phone
+    ? buildWhatsAppUrl(selectedCustomer.phone, `Hola ${selectedCustomer.name}, te saludamos de Tenderito.`)
+    : null;
 
-    return (
+  return (
+    <>
+      {selectedCustomer ? (
       <div className="space-y-6 max-w-7xl mx-auto">
         {/* Encabezado */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
@@ -841,11 +842,8 @@ export default function TenderitoClientes() {
           </>
         )}
       </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+      ) : (
+      <div className="space-y-6 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
@@ -951,6 +949,8 @@ export default function TenderitoClientes() {
           </table>
         </CardContent>
       </Card>
+      </div>
+      )}
 
       {/* Modal de Edición de Cliente */}
       <Modal
@@ -1067,6 +1067,6 @@ export default function TenderitoClientes() {
           </div>
         </form>
       </Modal>
-    </div>
+    </>
   );
 }

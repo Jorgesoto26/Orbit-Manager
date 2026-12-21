@@ -401,6 +401,10 @@ export default function TenderitoTenderos() {
     setFormData((prev) => ({
       ...prev,
       subscription_plan: nextPlan,
+      subscription_status:
+        nextPlan !== prev.subscription_plan && prev.subscription_status === 'cancel_at_period_end'
+          ? 'active'
+          : prev.subscription_status,
       duration_type: resolvedDuration,
       start_date: nextStartDate,
       end_date: nextEnd,
@@ -619,6 +623,20 @@ export default function TenderitoTenderos() {
       );
     });
   }, [storeDetail, clientSearch, clientBalanceFilter]);
+
+  const [clientPage, setClientPage] = useState(1);
+  const CLIENTS_PER_PAGE = 10;
+
+  useEffect(() => {
+    setClientPage(1);
+  }, [clientSearch, clientBalanceFilter, selectedStore?.id]);
+
+  const totalClientPages = Math.max(1, Math.ceil(filteredStoreCustomers.length / CLIENTS_PER_PAGE));
+  const safeClientPage = Math.min(clientPage, totalClientPages);
+  const paginatedStoreCustomers = useMemo(() => {
+    const start = (safeClientPage - 1) * CLIENTS_PER_PAGE;
+    return filteredStoreCustomers.slice(start, start + CLIENTS_PER_PAGE);
+  }, [filteredStoreCustomers, safeClientPage]);
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -937,7 +955,7 @@ export default function TenderitoTenderos() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-800/60">
-                        {filteredStoreCustomers.map((c) => (
+                        {paginatedStoreCustomers.map((c) => (
                           <tr
                             key={c.customer_id}
                             onClick={() => navigate(`/tenderito/clientes?id=${encodeURIComponent(c.customer_id)}`)}
@@ -983,6 +1001,37 @@ export default function TenderitoTenderos() {
                         ))}
                       </tbody>
                     </table>
+                  )}
+                  {filteredStoreCustomers.length > CLIENTS_PER_PAGE && (
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 border-t border-slate-800 text-xs text-slate-400">
+                      <span>
+                        Mostrando {(safeClientPage - 1) * CLIENTS_PER_PAGE + 1}–
+                        {Math.min(safeClientPage * CLIENTS_PER_PAGE, filteredStoreCustomers.length)} de{' '}
+                        {filteredStoreCustomers.length} · Página {safeClientPage} de {totalClientPages}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs"
+                          disabled={safeClientPage <= 1}
+                          onClick={() => setClientPage((p) => Math.max(1, p - 1))}
+                        >
+                          Anterior
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs"
+                          disabled={safeClientPage >= totalClientPages}
+                          onClick={() => setClientPage((p) => Math.min(totalClientPages, p + 1))}
+                        >
+                          Siguiente
+                        </Button>
+                      </div>
+                    </div>
                   )}
                 </CardContent>
               </Card>

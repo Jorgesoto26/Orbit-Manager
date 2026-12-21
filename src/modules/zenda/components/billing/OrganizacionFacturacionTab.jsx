@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Receipt,
   Plus,
@@ -16,6 +16,8 @@ import { Modal } from '@/components/ui/Modal';
 import { Switch } from '@/components/ui/Switch';
 import { useBillingManager } from '@/modules/zenda/hooks/useBillingManager';
 import { BillingComprobanteModal } from '@/modules/zenda/components/billing/BillingComprobanteModal';
+import { BillingRoutesDetailModal } from '@/modules/zenda/components/billing/BillingRoutesDetailModal';
+import { getBillingCutoffContext } from '@/modules/zenda/lib/billingCutoff';
 import { BillingManualInvoiceModal } from '@/modules/zenda/components/billing/BillingManualInvoiceModal';
 import { BillingMigrationBanner } from '@/modules/zenda/components/billing/BillingMigrationBanner';
 import {
@@ -39,6 +41,9 @@ export function OrganizacionFacturacionTab({ org, usuarios = [] }) {
   const [invoices, setInvoices] = useState([]);
   const [config, setConfig] = useState(null);
   const [selectedInvoiceForReview, setSelectedInvoiceForReview] = useState(null);
+  const [selectedInvoiceDetail, setSelectedInvoiceDetail] = useState(null);
+  const [routesModalOpen, setRoutesModalOpen] = useState(false);
+  const { lastCutoff, nextCutoff } = getBillingCutoffContext();
   const [manualInvoiceModalOpen, setManualInvoiceModalOpen] = useState(false);
 
   const [rateModalOpen, setRateModalOpen] = useState(false);
@@ -108,6 +113,72 @@ export function OrganizacionFacturacionTab({ org, usuarios = [] }) {
   const proyeccionMensual = vendedoresActivos.length * precioPorRuta;
 
   const ultimaFactura = invoices.length > 0 ? invoices[0] : null;
+
+  const consolidatedInvoices = useMemo(() => {
+    const groups = new Map();
+    for (const inv of invoices) {
+      const key = `${inv.periodo_anio}-${inv.periodo_mes}`;
+      if (!groups.has(key)) {
+        groups.set(key, []);
+      }
+      groups.get(key).push(inv);
+    }
+
+    return Array.from(groups.values()).map((items) => {
+      if (items.length === 1) {
+        const single = items[0];
+        const isPaid = ['pagado', 'pagada', 'aprobado', 'aprobada'].includes(
+          (single.estado || '').toLowerCase()
+        );
+        return {
+          ...single,
+          items,
+          total_abonado: isPaid ? Number(single.total) || 0 : 0,
+          saldo_pendiente: isPaid ? 0 : Number(single.total) || 0,
+          is_abonada: false,
+        };
+      }
+
+      let totalSum = 0;
+      let routesSum = 0;
+      let paidSum = 0;
+      let pendingSum = 0;
+      let hasPaid = false;
+      let hasUnpaid = false;
+
+      for (const item of items) {
+        const amt = Number(item.total) || 0;
+        totalSum += amt;
+        routesSum += Number(item.num_vendedores) || 0;
+        const isPaid = ['pagado', 'pagada', 'aprobado', 'aprobada'].includes(
+          (item.estado || '').toLowerCase()
+        );
+        if (isPaid) {
+          hasPaid = true;
+          paidSum += amt;
+        } else {
+          hasUnpaid = true;
+          pendingSum += amt;
+        }
+      }
+
+      const base = items[0];
+      const computedEstado =
+        hasPaid && hasUnpaid ? 'abonada' : hasPaid ? 'pagado' : base.estado;
+
+      return {
+        ...base,
+        num_vendedores: routesSum,
+        total: totalSum,
+        estado: computedEstado,
+        items,
+        total_abonado: paidSum,
+        saldo_pendiente: pendingSum,
+        is_abonada: hasPaid && hasUnpaid,
+        comprobante_url: items.find((i) => i.comprobante_url)?.comprobante_url || null,
+      };
+    });
+  }, [invoices]);
 
   return (
     <div className="space-y-6">
@@ -198,7 +269,7 @@ export function OrganizacionFacturacionTab({ org, usuarios = [] }) {
           )}
         </Card>
 
-        <Card className="p-4 bg-gradient-to-br from-slate-900 to-slate-950 border-slate-700/80 flex flex-col justify-between">
+        <Card className="p-4 flex flex-col justify-between">
           <div>
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
               Generar Corte Manual
@@ -217,6 +288,27 @@ export function OrganizacionFacturacionTab({ org, usuarios = [] }) {
             Generar Factura
           </Button>
         </Card>
+      </div>
+
+      <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="space-y-0.5">
+          <p className="font-semibold text-white">
+            Corte Día 28 (Mes Vencido) · Último corte: {formatDate(lastCutoff)} · Próximo corte: {formatDate(nextCutoff)}
+          </p>
+          <p className="text-[11px] text-slate-400">
+            Las rutas creadas después del {formatDate(lastCutoff)} no entran en esta facturación; ingresan en el próximo corte ({formatDate(nextCutoff)}).
+          </p>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="text-xs shrink-0"
+          onClick={() => setRoutesModalOpen(true)}
+        >
+          <Eye className="h-3.5 w-3.5 mr-1.5" />
+          Ver Detalle de Rutas ({vendedoresActivos.length})
+        </Button>
       </div>
 
       <Card>
@@ -270,12 +362,19 @@ export function OrganizacionFacturacionTab({ org, usuarios = [] }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/80">
-                  {invoices.map((inv) => {
-                    const badge = ESTADOS_FACTURACION_BADGES[inv.estado] || {
-                      label: inv.estado,
-                      bg: 'bg-slate-800 text-slate-300 border-slate-700',
-                      dot: 'bg-slate-400',
-                    };
+                  {consolidatedInvoices.map((inv) => {
+                    const badge =
+                      inv.estado === 'abonada'
+                        ? {
+                            label: 'Abonada',
+                            bg: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+                            dot: 'bg-cyan-400',
+                          }
+                        : ESTADOS_FACTURACION_BADGES[inv.estado] || {
+                            label: inv.estado,
+                            bg: 'bg-slate-800 text-slate-300 border-slate-700',
+                            dot: 'bg-slate-400',
+                          };
 
                     return (
                       <tr key={inv.id} className="hover:bg-slate-800/40 transition-colors">
@@ -305,7 +404,16 @@ export function OrganizacionFacturacionTab({ org, usuarios = [] }) {
                           </span>
                         </td>
                         <td className="py-3 px-4">
-                          {inv.estado === 'pagado' ? (
+                          {inv.estado === 'abonada' ? (
+                            <div className="text-[11px]">
+                              <span className="text-cyan-400 font-bold block">
+                                Abonado: {formatCurrency(inv.total_abonado)}
+                              </span>
+                              <span className="text-amber-400 text-[10px] block">
+                                Saldo pendiente: {formatCurrency(inv.saldo_pendiente)}
+                              </span>
+                            </div>
+                          ) : inv.estado === 'pagado' ? (
                             <div className="text-[11px]">
                               <span className="text-emerald-400 font-bold flex items-center gap-1">
                                 <CheckCircle2 className="h-3 w-3" /> Validada por: {inv.validado_por || 'Soporte'}
@@ -334,31 +442,41 @@ export function OrganizacionFacturacionTab({ org, usuarios = [] }) {
                           )}
                         </td>
                         <td className="py-3 px-4 text-right">
-                          {inv.comprobante_url ? (
+                          <div className="inline-flex items-center justify-end gap-1.5">
                             <Button
+                              type="button"
                               size="sm"
-                              variant={inv.estado === 'confirmado_cliente' ? 'default' : 'outline'}
-                              className={`text-xs h-7 px-2.5 gap-1 ${
-                                inv.estado === 'confirmado_cliente'
-                                  ? 'bg-amber-600 hover:bg-amber-500 text-white font-bold border-amber-500/30'
-                                  : ''
-                              }`}
-                              onClick={() => {
-                                setSelectedInvoiceForReview({
-                                  ...inv,
-                                  organizacion_nombre: org.nombre,
-                                  admin_nombre: org.admin ? `${org.admin.nombre || ''} ${org.admin.apellido || ''}`.trim() : 'Admin',
-                                  admin_telefono: org.admin?.telefono || org.telefono || '—',
-                                  admin_email: org.admin?.email || org.email_contacto || '—',
-                                });
-                              }}
+                              variant="outline"
+                              className="text-xs h-7 px-2.5 gap-1"
+                              onClick={() => setSelectedInvoiceDetail(inv)}
                             >
-                              <Eye className="h-3.5 w-3.5" />
-                              <span>{inv.estado === 'confirmado_cliente' ? 'Revisar & Aprobar' : 'Ver Comprobante'}</span>
+                              <Receipt className="h-3.5 w-3.5" />
+                              <span>Detalle</span>
                             </Button>
-                          ) : (
-                            <span className="text-slate-600 text-xs">—</span>
-                          )}
+                            {inv.comprobante_url && (
+                              <Button
+                                size="sm"
+                                variant={inv.estado === 'confirmado_cliente' ? 'default' : 'outline'}
+                                className={`text-xs h-7 px-2.5 gap-1 ${
+                                  inv.estado === 'confirmado_cliente'
+                                    ? 'bg-amber-600 hover:bg-amber-500 text-white font-bold border-amber-500/30'
+                                    : ''
+                                }`}
+                                onClick={() => {
+                                  setSelectedInvoiceForReview({
+                                    ...inv,
+                                    organizacion_nombre: org.nombre,
+                                    admin_nombre: org.admin ? `${org.admin.nombre || ''} ${org.admin.apellido || ''}`.trim() : 'Admin',
+                                    admin_telefono: org.admin?.telefono || org.telefono || '—',
+                                    admin_email: org.admin?.email || org.email_contacto || '—',
+                                  });
+                                }}
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                <span>{inv.estado === 'confirmado_cliente' ? 'Revisar & Aprobar' : 'Ver Comprobante'}</span>
+                              </Button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -385,6 +503,141 @@ export function OrganizacionFacturacionTab({ org, usuarios = [] }) {
         onValidate={handleValidateReceipt}
         actionLoading={actionLoading}
       />
+
+      <BillingRoutesDetailModal
+        isOpen={routesModalOpen}
+        onClose={() => setRoutesModalOpen(false)}
+        organizacionId={org.id}
+        organizacionNombre={org.nombre}
+        tarifaRuta={precioPorRuta}
+      />
+
+      <Modal
+        isOpen={Boolean(selectedInvoiceDetail)}
+        onClose={() => setSelectedInvoiceDetail(null)}
+        title={
+          selectedInvoiceDetail
+            ? `Detalle de Factura · Mes ${selectedInvoiceDetail.periodo_mes} / ${selectedInvoiceDetail.periodo_anio}`
+            : 'Detalle de Factura'
+        }
+        description={`Desglose de cobro y estado de pago para ${org.nombre}`}
+        maxWidth="max-w-lg"
+      >
+        {selectedInvoiceDetail && (() => {
+          const isPaid = ['pagado', 'pagada', 'aprobado', 'aprobada'].includes(
+            (selectedInvoiceDetail.estado || '').toLowerCase()
+          );
+          const total = Number(selectedInvoiceDetail.total) || 0;
+          const paidAmount =
+            selectedInvoiceDetail.total_abonado ?? (isPaid ? total : 0);
+          const pendingAmount =
+            selectedInvoiceDetail.saldo_pendiente ?? (isPaid ? 0 : total);
+          const unitPrice = Number(selectedInvoiceDetail.precio_unitario) || precioPorRuta;
+          const routesCount = Number(selectedInvoiceDetail.num_vendedores) || 0;
+          const subItems = selectedInvoiceDetail.items || [selectedInvoiceDetail];
+
+          return (
+            <div className="space-y-4 text-xs">
+              <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
+                <div className="font-bold text-white text-sm">¿Por qué se cobró este valor?</div>
+                <div className="flex justify-between text-slate-300">
+                  <span>Rutas cobradas en el corte:</span>
+                  <span className="font-bold text-white">{routesCount}</span>
+                </div>
+                <div className="flex justify-between text-slate-300">
+                  <span>Tarifa por ruta:</span>
+                  <span className="font-semibold text-white">{formatCurrency(unitPrice)}</span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-slate-800 text-sm">
+                  <span className="font-bold text-white">Total Factura:</span>
+                  <span className="font-black text-white">{formatCurrency(total)}</span>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
+                <div className="font-bold text-white text-sm">Estado de Pago</div>
+                <div className="flex justify-between text-slate-300">
+                  <span>Monto abonado / pagado:</span>
+                  <span className="font-bold text-emerald-400">
+                    {formatCurrency(paidAmount)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-slate-300">
+                  <span>Saldo pendiente:</span>
+                  <span className={`font-bold ${pendingAmount === 0 ? 'text-slate-400' : 'text-amber-400'}`}>
+                    {formatCurrency(pendingAmount)}
+                  </span>
+                </div>
+                {subItems.length > 1 && (
+                  <div className="pt-2 border-t border-slate-800 space-y-1.5">
+                    <span className="text-[11px] font-semibold text-slate-300 block">
+                      Desglose de rutas pagadas vs pendientes ({subItems.length} registros):
+                    </span>
+                    {subItems.map((sub) => {
+                      const subPaid = ['pagado', 'pagada', 'aprobado', 'aprobada'].includes(
+                        (sub.estado || '').toLowerCase()
+                      );
+                      return (
+                        <div
+                          key={sub.id}
+                          className="flex items-center justify-between p-2 rounded-lg bg-slate-900/60 border border-slate-800"
+                        >
+                          <span>
+                            {sub.num_vendedores} {sub.num_vendedores === 1 ? 'ruta' : 'rutas'} ({formatCurrency(sub.total)})
+                          </span>
+                          <span
+                            className={`font-bold ${
+                              subPaid ? 'text-emerald-400' : 'text-amber-400'
+                            }`}
+                          >
+                            {subPaid ? 'Pagada' : 'Pendiente por pagar'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className="flex justify-between text-slate-400">
+                  <span>Fecha emisión / vencimiento:</span>
+                  <span>
+                    {formatDate(selectedInvoiceDetail.fecha_emision || selectedInvoiceDetail.created_at)} →{' '}
+                    {formatDate(selectedInvoiceDetail.fecha_vencimiento)}
+                  </span>
+                </div>
+                {selectedInvoiceDetail.referencia_pago && (
+                  <div className="flex justify-between text-slate-400">
+                    <span>Referencia:</span>
+                    <span className="font-mono text-white">{selectedInvoiceDetail.referencia_pago}</span>
+                  </div>
+                )}
+                {selectedInvoiceDetail.validado_por && (
+                  <div className="flex justify-between text-slate-400">
+                    <span>Validado por:</span>
+                    <span className="text-emerald-400 font-semibold">{selectedInvoiceDetail.validado_por}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSelectedInvoiceDetail(null);
+                    setRoutesModalOpen(true);
+                  }}
+                >
+                  Ver Rutas de la Organización
+                </Button>
+                <Button type="button" variant="primary" size="sm" onClick={() => setSelectedInvoiceDetail(null)}>
+                  Cerrar
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
 
       <Modal
         isOpen={rateModalOpen}
