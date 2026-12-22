@@ -13,6 +13,7 @@ import {
   LogOut,
   ChevronDown,
   Layers,
+  Share2,
   Activity,
   Menu,
   X,
@@ -95,6 +96,7 @@ export function OrbitLayout() {
         { label: 'Auditoría Rating', path: '/tenderito/rating', icon: ShieldCheck },
         { label: 'Cuentas / Créditos', path: '/tenderito/cuentas', icon: CreditCard },
         { label: 'Suscripciones & Config', path: '/tenderito/suscripciones', icon: Megaphone },
+        { label: 'Referidos', path: '/tenderito/referidos', icon: Share2 },
         { label: 'Explorador Datos', path: '/explorer', icon: Database },
         { label: 'Ajustes', path: '/settings', icon: Settings },
       ];

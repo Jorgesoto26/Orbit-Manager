@@ -35,6 +35,7 @@ import TenderitoTenderos from '@/modules/tenderito/TenderitoTenderos';
 import TenderitoClientes from '@/modules/tenderito/TenderitoClientes';
 import TenderitoCuentas from '@/modules/tenderito/TenderitoCuentas';
 import TenderitoSuscripciones from '@/modules/tenderito/TenderitoSuscripciones';
+import TenderitoReferidos from '@/modules/tenderito/TenderitoReferidos';
 import TenderitoRatingAudit from '@/modules/tenderito/TenderitoRatingAudit';
 
 // Al Día Colombia Module
@@ -244,6 +245,14 @@ export default function App() {
                 element={
                   <ProjectProtectedRoute>
                     <TenderitoSuscripciones />
+                  </ProjectProtectedRoute>
+                }
+              />
+              <Route
+                path="tenderito/referidos"
+                element={
+                  <ProjectProtectedRoute>
+                    <TenderitoReferidos />
                   </ProjectProtectedRoute>
                 }
               />
