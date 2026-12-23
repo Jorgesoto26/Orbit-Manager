@@ -89,6 +89,7 @@ export default function TenderitoTenderos() {
   const [deleteCheckLoading, setDeleteCheckLoading] = useState(false);
   const [deleteCounts, setDeleteCounts] = useState(null);
   const [deleteConfirmName, setDeleteConfirmName] = useState('');
+  const [deleteOrphanOwner, setDeleteOrphanOwner] = useState(false);
   const [deletingStore, setDeletingStore] = useState(false);
   const [editTab, setEditTab] = useState('info'); // 'info' | 'plan'
   const [saving, setSaving] = useState(false);
@@ -693,6 +694,7 @@ export default function TenderitoTenderos() {
     if (!supabaseClient || !store) return;
     setDeleteTargetStore(store);
     setDeleteConfirmName('');
+    setDeleteOrphanOwner(false);
     setDeleteCounts(null);
     setDeleteCheckLoading(true);
 
@@ -747,18 +749,43 @@ export default function TenderitoTenderos() {
 
     setDeletingStore(true);
     try {
+      const ownerId = deleteTargetStore.owner_id;
+      const storeName = deleteTargetStore.store_name;
       const { error } = await supabaseClient
         .from('stores')
         .delete()
         .eq('id', deleteTargetStore.id);
       if (error) throw error;
 
-      toast.success(`Tienda "${deleteTargetStore.store_name}" eliminada definitivamente`);
+      if (deleteOrphanOwner && ownerId) {
+        const { data: rpcData, error: rpcErr } = await supabaseClient.rpc(
+          'orbit_delete_orphan_store_owner',
+          { p_owner_id: ownerId }
+        );
+        if (rpcErr) {
+          toast.warning(`Tienda "${storeName}" eliminada, pero no se pudo borrar el usuario`, {
+            description:
+              rpcErr.code === 'PGRST202' || rpcErr.code === '42883'
+                ? 'Ejecuta primero supabase/37_orbit_delete_orphan_store_owner.sql en Supabase.'
+                : rpcErr.message,
+          });
+        } else if (rpcData?.deleted) {
+          toast.success(`Tienda "${storeName}" y cuenta de usuario eliminadas (correo libre)`);
+        } else {
+          toast.info(`Tienda "${storeName}" eliminada; se conservó el usuario`, {
+            description: rpcData?.reason || 'La cuenta tiene otros vínculos activos.',
+          });
+        }
+      } else {
+        toast.success(`Tienda "${storeName}" eliminada definitivamente`);
+      }
+
       if (selectedStore?.id === deleteTargetStore.id) {
         closeStoreDetail();
       }
       setDeleteTargetStore(null);
       setDeleteConfirmName('');
+      setDeleteOrphanOwner(false);
       setDeleteCounts(null);
       fetchStores();
     } catch (err) {
@@ -1938,6 +1965,22 @@ export default function TenderitoTenderos() {
                       <li>{deleteCounts.referrals} registro(s) de referido asociado(s)</li>
                     )}
                   </ul>
+                </div>
+              )}
+
+              {deleteTargetStore?.owner_id && (
+                <div className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-950/60 border border-slate-800">
+                  <input
+                    id="delete-orphan-owner"
+                    name="delete_orphan_owner"
+                    type="checkbox"
+                    checked={deleteOrphanOwner}
+                    onChange={(e) => setDeleteOrphanOwner(e.target.checked)}
+                    className="h-4 w-4 mt-0.5 rounded border-slate-700 bg-slate-900 accent-[var(--brand-primary)]"
+                  />
+                  <label htmlFor="delete-orphan-owner" className="text-[11px] text-slate-300 leading-relaxed cursor-pointer">
+                    <strong>También eliminar la cuenta de usuario</strong> si no tiene otras tiendas, membresías, rol de cliente ni movimientos (deja el correo libre para volver a registrarse).
+                  </label>
                 </div>
               )}
 
