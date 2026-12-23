@@ -17,6 +17,9 @@ import {
   Users,
   AlertTriangle,
   Shuffle,
+  Link2,
+  Save,
+  ExternalLink,
 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -24,9 +27,14 @@ import { REFERRALS_SQL, plainDateToStartOfDayIso, plainDateToEndOfDayIso } from 
 
 const ACCOUNT_TYPES = ['Ahorros', 'Corriente', 'Nequi', 'Daviplata'];
 
-function generateReferralCode() {
-  const num = Math.floor(100000 + Math.random() * 900000);
-  return `TND-${num}`;
+function generateReferralCode(existingCodes = []) {
+  const taken = new Set(existingCodes.map((c) => (c || '').trim().toUpperCase()));
+  for (let i = 0; i < 50; i++) {
+    const num = Math.floor(1000 + Math.random() * 9000);
+    const code = `TND-${num}`;
+    if (!taken.has(code)) return code;
+  }
+  return `TND-${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
 export default function TenderitoReferidos() {
@@ -35,6 +43,10 @@ export default function TenderitoReferidos() {
   const [records, setRecords] = useState([]);
   const [tablesMissing, setTablesMissing] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [webBaseUrl, setWebBaseUrl] = useState(
+    (import.meta.env.VITE_TENDERITO_WEB_URL || 'https://tenderito.online').trim()
+  );
+  const [savingBaseUrl, setSavingBaseUrl] = useState(false);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -58,13 +70,22 @@ export default function TenderitoReferidos() {
     if (!supabaseClient) return;
     setLoading(true);
     try {
-      const [refRes, recRes] = await Promise.all([
+      const [refRes, recRes, cfgRes] = await Promise.all([
         supabaseClient.from('referrers').select('*').order('created_at', { ascending: false }),
         supabaseClient
           .from('referral_records')
           .select('*, store:stores(store_name, phone)')
           .order('created_at', { ascending: false }),
+        supabaseClient
+          .from('app_config')
+          .select('value')
+          .eq('key', 'tenderito_web_url')
+          .maybeSingle(),
       ]);
+
+      if (!cfgRes.error && cfgRes.data?.value) {
+        setWebBaseUrl(cfgRes.data.value.trim());
+      }
 
       if (refRes.error || recRes.error) {
         const err = refRes.error || recRes.error;
@@ -179,7 +200,7 @@ export default function TenderitoReferidos() {
         phone: '',
         bank_account_type: 'Ahorros',
         bank_account_number: '',
-        referral_code: generateReferralCode(),
+        referral_code: generateReferralCode(referrers.map((r) => r.referral_code)),
       });
       fetchData();
     } catch (err) {
@@ -223,6 +244,35 @@ export default function TenderitoReferidos() {
     }
   };
 
+  const buildReferralLink = (code) => {
+    const cleanBase = (webBaseUrl || '').trim().replace(/\/+$/, '');
+    return `${cleanBase}/register?ref=${encodeURIComponent((code || '').trim().toUpperCase())}`;
+  };
+
+  const handleSaveWebBaseUrl = async () => {
+    const clean = webBaseUrl.trim().replace(/\/+$/, '');
+    if (!clean) {
+      toast.error('Ingresa una URL válida para Tenderito Web');
+      return;
+    }
+    setSavingBaseUrl(true);
+    try {
+      const { error } = await supabaseClient.from('app_config').upsert({
+        key: 'tenderito_web_url',
+        value: clean,
+        description: 'URL base de Tenderito Web para generar links de registro de referidos',
+        updated_at: new Date().toISOString(),
+      });
+      if (error) throw error;
+      setWebBaseUrl(clean);
+      toast.success('URL base de referidos guardada');
+    } catch (err) {
+      toast.error('Error guardando URL base', { description: err.message });
+    } finally {
+      setSavingBaseUrl(false);
+    }
+  };
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
@@ -241,7 +291,10 @@ export default function TenderitoReferidos() {
             variant="primary"
             size="sm"
             onClick={() => {
-              setForm((prev) => ({ ...prev, referral_code: generateReferralCode() }));
+              setForm((prev) => ({
+                ...prev,
+                referral_code: generateReferralCode(referrers.map((r) => r.referral_code)),
+              }));
               setModalOpen(true);
             }}
           >
@@ -333,6 +386,42 @@ export default function TenderitoReferidos() {
               </CardContent>
             </Card>
           </div>
+
+          {/* URL Base de Registro */}
+          <Card>
+            <CardContent className="p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="flex-1 min-w-0">
+                <label htmlFor="tenderito-web-url" className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <Link2 className="h-3.5 w-3.5 text-[var(--brand-primary)]" />
+                  URL Base de Tenderito Web (para los links de referido)
+                </label>
+                <p className="text-[11px] text-slate-400">
+                  Los links apuntan a <code className="font-mono">/register?ref=CODIGO</code>
+                </p>
+              </div>
+              <div className="flex items-center gap-2 sm:w-96">
+                <Input
+                  id="tenderito-web-url"
+                  value={webBaseUrl}
+                  onChange={(e) => setWebBaseUrl(e.target.value)}
+                  placeholder="https://tenderito.online"
+                  className="h-9 text-xs font-mono"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 shrink-0"
+                  onClick={handleSaveWebBaseUrl}
+                  loading={savingBaseUrl}
+                  title="Guardar URL base en app_config"
+                >
+                  <Save className="h-3.5 w-3.5 mr-1" />
+                  Guardar
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
 
           {/* Filters */}
           <Card>
@@ -429,6 +518,37 @@ export default function TenderitoReferidos() {
                         <span className="font-mono font-semibold text-white">
                           {ref.bank_account_number}
                         </span>
+                      </div>
+
+                      <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                            <Link2 className="h-3 w-3 text-[var(--brand-primary)]" />
+                            Link de registro para referidos
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => copyText(buildReferralLink(ref.referral_code), 'Link de referido')}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FFF1E5] text-[#E85D00] border border-[#FFD7B8] text-[11px] font-semibold cursor-pointer"
+                            >
+                              <Copy className="h-3 w-3" />
+                              Copiar Link
+                            </button>
+                            <a
+                              href={buildReferralLink(ref.referral_code)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-800 text-[11px] text-slate-400 hover:text-white"
+                              title="Abrir link de registro"
+                            >
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </div>
+                        </div>
+                        <p className="font-mono text-[11px] text-slate-300 truncate">
+                          {buildReferralLink(ref.referral_code)}
+                        </p>
                       </div>
 
                       <div className="flex items-center justify-between">
@@ -570,12 +690,37 @@ export default function TenderitoReferidos() {
                 variant="outline"
                 size="sm"
                 className="h-10 shrink-0"
-                onClick={() => setForm({ ...form, referral_code: generateReferralCode() })}
+                onClick={() =>
+                  setForm({
+                    ...form,
+                    referral_code: generateReferralCode(referrers.map((r) => r.referral_code)),
+                  })
+                }
                 title="Generar otro código"
               >
                 <Shuffle className="h-4 w-4" />
               </Button>
             </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-slate-400 flex items-center gap-1">
+                <Link2 className="h-3.5 w-3.5 text-[var(--brand-primary)]" />
+                Link de Referido (Registro Web)
+              </span>
+              <button
+                type="button"
+                onClick={() => copyText(buildReferralLink(form.referral_code), 'Link de referido')}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E85D00] hover:underline cursor-pointer"
+              >
+                <Copy className="h-3 w-3" />
+                Copiar Link
+              </button>
+            </div>
+            <p className="font-mono text-[11px] text-slate-300 break-all">
+              {buildReferralLink(form.referral_code)}
+            </p>
           </div>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
