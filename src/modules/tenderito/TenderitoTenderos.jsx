@@ -24,6 +24,10 @@ import {
   Shield,
   Eye,
   Mail,
+  Power,
+  Trash2,
+  AlertTriangle,
+  Clock,
 } from 'lucide-react';
 import { formatDate, formatCurrency } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -34,6 +38,8 @@ import {
   plainDateToStartOfDayIso,
   plainDateToEndOfDayIso,
   updateAuthUserEmail,
+  getDaysInactive,
+  getInactivityMeta,
 } from './tenderitoHelpers';
 
 const PAYMENT_METHODS = [
@@ -43,6 +49,19 @@ const PAYMENT_METHODS = [
   { value: 'efectivo', label: 'Efectivo' },
   { value: 'otro', label: 'Otro' },
 ];
+
+const STORE_STATUS_META = {
+  active: { label: 'Activa', variant: 'success', textClass: 'text-emerald-400' },
+  inactive: { label: 'Inactiva', variant: 'destructive', textClass: 'text-red-400' },
+  expired: { label: 'Vencida', variant: 'warning', textClass: 'text-amber-400' },
+  grace_period: { label: 'En Gracia', variant: 'warning', textClass: 'text-amber-400' },
+  cancelled: { label: 'Cancelada', variant: 'secondary', textClass: 'text-slate-400' },
+};
+
+function getStoreStatusMeta(status) {
+  const key = status || 'active';
+  return STORE_STATUS_META[key] || { label: key, variant: 'secondary', textClass: 'text-amber-400' };
+}
 
 export default function TenderitoTenderos() {
   const navigate = useNavigate();
@@ -55,9 +74,22 @@ export default function TenderitoTenderos() {
   const [paymentsByStore, setPaymentsByStore] = useState({});
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'active' | 'inactive'
+  const [inactivityFilter, setInactivityFilter] = useState('all'); // 'all' | '3' | '7' | '30' | '180' | '365'
   const [editingStore, setEditingStore] = useState(null);
   const [initialOwnerEmail, setInitialOwnerEmail] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+
+  // Inactivar / Reactivar tienda
+  const [toggleStatusStore, setToggleStatusStore] = useState(null);
+  const [togglingStatus, setTogglingStatus] = useState(false);
+
+  // Eliminar tienda (solo si no tiene historial financiero)
+  const [deleteTargetStore, setDeleteTargetStore] = useState(null);
+  const [deleteCheckLoading, setDeleteCheckLoading] = useState(false);
+  const [deleteCounts, setDeleteCounts] = useState(null);
+  const [deleteConfirmName, setDeleteConfirmName] = useState('');
+  const [deletingStore, setDeletingStore] = useState(false);
   const [editTab, setEditTab] = useState('info'); // 'info' | 'plan'
   const [saving, setSaving] = useState(false);
 
@@ -594,7 +626,159 @@ export default function TenderitoTenderos() {
     }
   };
 
+  const handleConfirmToggleStatus = async () => {
+    if (!toggleStatusStore || !supabaseClient) return;
+    const isCurrentlyInactive = toggleStatusStore.subscription_status === 'inactive';
+    const nextStatus = isCurrentlyInactive ? 'active' : 'inactive';
+
+    setTogglingStatus(true);
+    try {
+      const storePatch = isCurrentlyInactive
+        ? {
+            subscription_status: nextStatus,
+            inactivated_at: null,
+            inactivation_reason: null,
+          }
+        : {
+            subscription_status: nextStatus,
+            inactivated_at: new Date().toISOString(),
+            inactivation_reason: 'manual',
+          };
+
+      let { error } = await supabaseClient
+        .from('stores')
+        .update(storePatch)
+        .eq('id', toggleStatusStore.id);
+
+      // Respaldo si la migración 36_store_inactivity_tracking.sql aún no se ha ejecutado
+      if (error && (error.message || '').toLowerCase().includes('inactivat')) {
+        const fallback = await supabaseClient
+          .from('stores')
+          .update({ subscription_status: nextStatus })
+          .eq('id', toggleStatusStore.id);
+        error = fallback.error;
+      }
+      if (error) throw error;
+
+      if (toggleStatusStore.owner_id) {
+        await supabaseClient
+          .from('profiles')
+          .update({ subscription_status: nextStatus })
+          .eq('id', toggleStatusStore.owner_id);
+      }
+
+      setStores((prev) =>
+        prev.map((s) =>
+          s.id === toggleStatusStore.id ? { ...s, subscription_status: nextStatus } : s
+        )
+      );
+      if (selectedStore?.id === toggleStatusStore.id) {
+        setSelectedStore((prev) => (prev ? { ...prev, subscription_status: nextStatus } : null));
+      }
+
+      toast.success(
+        isCurrentlyInactive
+          ? `Tienda "${toggleStatusStore.store_name}" reactivada`
+          : `Tienda "${toggleStatusStore.store_name}" inactivada`
+      );
+      setToggleStatusStore(null);
+    } catch (err) {
+      toast.error('Error cambiando el estado de la tienda', { description: err.message });
+    } finally {
+      setTogglingStatus(false);
+    }
+  };
+
+  const openDeleteStoreModal = async (store) => {
+    if (!supabaseClient || !store) return;
+    setDeleteTargetStore(store);
+    setDeleteConfirmName('');
+    setDeleteCounts(null);
+    setDeleteCheckLoading(true);
+
+    try {
+      const [creditsRes, paymentsRes, subPayRes, refRes, custRes, statusRes] = await Promise.all([
+        supabaseClient.from('credits').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
+        supabaseClient.from('payments').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
+        supabaseClient.from('subscription_payments').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
+        supabaseClient.from('referral_records').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
+        supabaseClient.from('customer_stores').select('customer_id', { count: 'exact', head: true }).eq('store_id', store.id),
+        supabaseClient.from('store_statuses').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
+      ]);
+
+      setDeleteCounts({
+        credits: creditsRes.error ? 0 : creditsRes.count || 0,
+        payments: paymentsRes.error ? 0 : paymentsRes.count || 0,
+        subscriptionPayments: subPayRes.error ? 0 : subPayRes.count || 0,
+        referrals: refRes.error ? 0 : refRes.count || 0,
+        customers: custRes.error ? 0 : custRes.count || 0,
+        statuses: statusRes.error ? 0 : statusRes.count || 0,
+        checkFailed: Boolean(creditsRes.error || paymentsRes.error),
+      });
+    } catch (err) {
+      setDeleteCounts({
+        credits: 0,
+        payments: 0,
+        subscriptionPayments: 0,
+        referrals: 0,
+        customers: 0,
+        statuses: 0,
+        checkFailed: true,
+      });
+      toast.error('No se pudo verificar el historial de la tienda', { description: err.message });
+    } finally {
+      setDeleteCheckLoading(false);
+    }
+  };
+
+  const handleConfirmDeleteStore = async () => {
+    if (!deleteTargetStore || !supabaseClient || !deleteCounts) return;
+    const hasFinancialHistory =
+      deleteCounts.credits > 0 ||
+      deleteCounts.payments > 0 ||
+      deleteCounts.subscriptionPayments > 0 ||
+      deleteCounts.checkFailed;
+    if (hasFinancialHistory) return;
+
+    if (deleteConfirmName.trim() !== (deleteTargetStore.store_name || '').trim()) {
+      toast.error('El nombre escrito no coincide con el de la tienda');
+      return;
+    }
+
+    setDeletingStore(true);
+    try {
+      const { error } = await supabaseClient
+        .from('stores')
+        .delete()
+        .eq('id', deleteTargetStore.id);
+      if (error) throw error;
+
+      toast.success(`Tienda "${deleteTargetStore.store_name}" eliminada definitivamente`);
+      if (selectedStore?.id === deleteTargetStore.id) {
+        closeStoreDetail();
+      }
+      setDeleteTargetStore(null);
+      setDeleteConfirmName('');
+      setDeleteCounts(null);
+      fetchStores();
+    } catch (err) {
+      toast.error('No se pudo eliminar la tienda', { description: err.message });
+    } finally {
+      setDeletingStore(false);
+    }
+  };
+
   const filtered = stores.filter((s) => {
+    const st = s.subscription_status || 'active';
+    if (statusFilter === 'active' && st === 'inactive') return false;
+    if (statusFilter === 'inactive' && st !== 'inactive') return false;
+
+    if (inactivityFilter !== 'all') {
+      const minDays = Number(inactivityFilter);
+      const days = getDaysInactive(s);
+      if (days === null || days < minDays) return false;
+    }
+
     const t = searchTerm.toLowerCase();
     return (
       (s.store_name || '').toLowerCase().includes(t) ||
@@ -602,6 +786,9 @@ export default function TenderitoTenderos() {
       (s.owner?.merchant_name || '').toLowerCase().includes(t)
     );
   });
+
+  const hasActivityColumn =
+    stores.length === 0 || Object.prototype.hasOwnProperty.call(stores[0], 'last_activity_at');
 
   const expectedForModal = computeExpectedPrice(
     formData.subscription_plan,
@@ -670,10 +857,20 @@ export default function TenderitoTenderos() {
                     {selectedStore.subscription_plan || 'free'}
                   </Badge>
                   <Badge
-                    variant={selectedStore.subscription_status === 'active' ? 'success' : 'secondary'}
+                    variant={getStoreStatusMeta(selectedStore.subscription_status).variant}
                     className="text-[10px]">
-                    {selectedStore.subscription_status === 'active' ? 'Activa' : selectedStore.subscription_status || 'Activa'}
+                    {getStoreStatusMeta(selectedStore.subscription_status).label}
                   </Badge>
+                  {(() => {
+                    const days = getDaysInactive(selectedStore);
+                    const meta = getInactivityMeta(days);
+                    return (
+                      <Badge variant={meta.badgeVariant} className="text-[10px]">
+                        <Clock className="h-3 w-3 mr-1" />
+                        {meta.label}
+                      </Badge>
+                    );
+                  })()}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-400 mt-1">
                   <span>
@@ -686,6 +883,12 @@ export default function TenderitoTenderos() {
                   </span>
                   <span>•</span>
                   <span>Registrada el {formatDate(selectedStore.created_at)}</span>
+                  {selectedStore.last_activity_at && (
+                    <>
+                      <span>•</span>
+                      <span>Último mov.: {formatDate(selectedStore.last_activity_at)}</span>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -713,6 +916,29 @@ export default function TenderitoTenderos() {
                 className="h-9 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white">
                 <CreditCard className="h-3.5 w-3.5 mr-1.5" />
                 Gestionar Plan
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setToggleStatusStore(selectedStore)}
+                className={`h-9 ${
+                  selectedStore.subscription_status === 'inactive'
+                    ? 'text-emerald-600 border-emerald-500/40 hover:bg-emerald-500/10'
+                    : 'text-amber-600 border-amber-500/40 hover:bg-amber-500/10'
+                }`}>
+                <Power className="h-3.5 w-3.5 mr-1.5" />
+                {selectedStore.subscription_status === 'inactive' ? 'Reactivar' : 'Inactivar'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => openDeleteStoreModal(selectedStore)}
+                className="h-9 text-red-600 border-red-500/40 hover:bg-red-500/10"
+                title="Eliminar tienda (solo si no tiene movimientos financieros)">
+                <Trash2 className="h-3.5 w-3.5 mr-1.5" />
+                Eliminar
               </Button>
             </div>
           </div>
@@ -1051,7 +1277,39 @@ export default function TenderitoTenderos() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex rounded-xl bg-slate-950 p-0.5 border border-slate-800 text-[11px]">
+                {[
+                  { key: 'all', label: 'Todas' },
+                  { key: 'active', label: 'Activas' },
+                  { key: 'inactive', label: 'Inactivas' },
+                ].map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setStatusFilter(opt.key)}
+                    className={`px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
+                      statusFilter === opt.key
+                        ? 'bg-[var(--brand-primary)] text-white'
+                        : 'text-slate-400 hover:text-white'
+                    }`}>
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <select
+                aria-label="Filtrar por inactividad"
+                value={inactivityFilter}
+                onChange={(e) => setInactivityFilter(e.target.value)}
+                className="h-9 rounded-xl border border-slate-800 bg-slate-900 px-3 text-xs text-white"
+              >
+                <option value="all">Cualquier actividad</option>
+                <option value="3">Sin mov. &gt; 3 días</option>
+                <option value="7">Sin mov. &gt; 7 días</option>
+                <option value="30">Sin mov. &gt; 30 días</option>
+                <option value="180">Sin mov. &gt; 6 meses</option>
+                <option value="365">Sin mov. &gt; 12 meses</option>
+              </select>
               <div className="relative">
                 <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                 <Input
@@ -1067,9 +1325,21 @@ export default function TenderitoTenderos() {
             </div>
           </div>
 
+          {!hasActivityColumn && (
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>
+                Para activar el cálculo exacto de inactividad por fiados, abonos y clientes, ejecuta la migración{' '}
+                <code className="font-mono font-semibold">supabase/36_store_inactivity_tracking.sql</code> en el SQL Editor de Tenderito (mientras tanto se calcula con la fecha de registro).
+              </span>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filtered.map((store) => {
               const totalPaid = paymentsByStore[store.id] || 0;
+              const daysInactive = getDaysInactive(store);
+              const inactivityMeta = getInactivityMeta(daysInactive);
               return (
                 <Card
                   key={store.id}
@@ -1103,9 +1373,9 @@ export default function TenderitoTenderos() {
                         <span className="text-slate-200">{store.phone || store.owner?.phone || 'Sin teléfono'}</span>
                       </p>
                       <p>
-                        Estado plan:{' '}
-                        <span className={store.subscription_status === 'active' ? 'text-emerald-400' : 'text-amber-400'}>
-                          {store.subscription_status || 'active'}
+                        Estado:{' '}
+                        <span className={`font-semibold ${getStoreStatusMeta(store.subscription_status).textClass}`}>
+                          {getStoreStatusMeta(store.subscription_status).label}
                         </span>
                       </p>
                       <p className="flex items-center gap-1.5">
@@ -1122,32 +1392,73 @@ export default function TenderitoTenderos() {
                           <span className="text-emerald-400 font-bold">{formatCurrency(totalPaid)}</span>
                         </p>
                       )}
+                      <p className="flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5" />
+                        Actividad:{' '}
+                        <span className={`font-semibold ${inactivityMeta.textClass}`}>
+                          {inactivityMeta.label}
+                        </span>
+                      </p>
                       <p>Registro: <span className="text-slate-300">{formatDate(store.created_at)}</span></p>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8 text-xs gap-1.5 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/10"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          loadStoreDetail(store);
-                        }}>
-                        <Eye className="h-3.5 w-3.5" />
-                        Ver tienda
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8 text-xs gap-1.5"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openEditModal(store);
-                        }}>
-                        <Edit className="h-3.5 w-3.5" />
-                        Gestionar Plan
-                      </Button>
+                    <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-800">
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs gap-1.5 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/10"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            loadStoreDetail(store);
+                          }}>
+                          <Eye className="h-3.5 w-3.5" />
+                          Ver
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs gap-1.5"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEditModal(store);
+                          }}>
+                          <Edit className="h-3.5 w-3.5" />
+                          Plan
+                        </Button>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className={`h-8 w-8 p-0 ${
+                            store.subscription_status === 'inactive'
+                              ? 'text-emerald-500 hover:bg-emerald-500/10'
+                              : 'text-amber-500 hover:bg-amber-500/10'
+                          }`}
+                          title={store.subscription_status === 'inactive' ? 'Reactivar tienda' : 'Inactivar tienda'}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setToggleStatusStore(store);
+                          }}>
+                          <Power className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-red-500 hover:bg-red-500/10"
+                          title="Eliminar tienda (solo si no tiene movimientos)"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openDeleteStoreModal(store);
+                          }}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
@@ -1316,6 +1627,7 @@ export default function TenderitoTenderos() {
                     className="w-full h-10 rounded-xl border border-slate-800 bg-slate-900 px-3 text-sm text-white"
                   >
                     <option value="active">Activo</option>
+                    <option value="inactive">Inactivo / Suspendido</option>
                     <option value="expired">Vencido</option>
                     <option value="grace_period">En Gracia</option>
                     <option value="cancelled">Cancelado</option>
@@ -1477,6 +1789,195 @@ export default function TenderitoTenderos() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Modal: Inactivar / Reactivar Tienda */}
+      <Modal
+        isOpen={Boolean(toggleStatusStore)}
+        onClose={() => !togglingStatus && setToggleStatusStore(null)}
+        title={
+          toggleStatusStore?.subscription_status === 'inactive'
+            ? `Reactivar Tienda: ${toggleStatusStore?.store_name || ''}`
+            : `Inactivar Tienda: ${toggleStatusStore?.store_name || ''}`
+        }
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4 text-xs">
+          {toggleStatusStore?.subscription_status === 'inactive' ? (
+            <p className="text-slate-300 leading-relaxed">
+              La tienda volverá a estado <strong>Activa</strong> (tanto en <code>stores</code> como en el perfil del propietario) y conservará todo su historial.
+            </p>
+          ) : (
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 space-y-1.5">
+              <div className="font-bold flex items-center gap-1.5">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>Soft Delete (recomendado para tiendas reales)</span>
+              </div>
+              <p className="leading-relaxed">
+                La tienda pasará a estado <strong>Inactiva</strong>. Se conservarán intactos todos sus fiados, abonos, pagos de suscripción y registros de referidos, y podrás reactivarla en cualquier momento.
+              </p>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={togglingStatus}
+              onClick={() => setToggleStatusStore(null)}>
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              loading={togglingStatus}
+              onClick={handleConfirmToggleStatus}>
+              <Power className="h-3.5 w-3.5 mr-1.5" />
+              {toggleStatusStore?.subscription_status === 'inactive'
+                ? 'Sí, Reactivar'
+                : 'Sí, Inactivar Tienda'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Modal: Eliminar Tienda (solo sin historial financiero) */}
+      <Modal
+        isOpen={Boolean(deleteTargetStore)}
+        onClose={() => !deletingStore && setDeleteTargetStore(null)}
+        title={`Eliminar Tienda: ${deleteTargetStore?.store_name || ''}`}
+        description="Solo se permite eliminar tiendas de prueba sin fiados, abonos ni pagos de suscripción"
+        maxWidth="max-w-md"
+      >
+        {deleteCheckLoading || !deleteCounts ? (
+          <div className="py-8 text-center text-xs text-slate-400">
+            Verificando historial contable y registros vinculados...
+          </div>
+        ) : (() => {
+          const hasFinancialHistory =
+            deleteCounts.credits > 0 ||
+            deleteCounts.payments > 0 ||
+            deleteCounts.subscriptionPayments > 0 ||
+            deleteCounts.checkFailed;
+
+          if (hasFinancialHistory) {
+            return (
+              <div className="space-y-4 text-xs">
+                <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 space-y-2">
+                  <div className="font-bold flex items-center gap-1.5">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    <span>No se puede eliminar esta tienda</span>
+                  </div>
+                  {deleteCounts.checkFailed ? (
+                    <p>
+                      No fue posible verificar completamente el historial financiero. Por seguridad, usa la opción <strong>Inactivar</strong>.
+                    </p>
+                  ) : (
+                    <>
+                      <p>
+                        Esta tienda tiene registros financieros que protegen la integridad contable y tus estadísticas de ingresos:
+                      </p>
+                      <ul className="list-disc pl-4 space-y-0.5 font-semibold">
+                        {deleteCounts.credits > 0 && <li>{deleteCounts.credits} fiado(s) en credits</li>}
+                        {deleteCounts.payments > 0 && <li>{deleteCounts.payments} abono(s) en payments</li>}
+                        {deleteCounts.subscriptionPayments > 0 && (
+                          <li>{deleteCounts.subscriptionPayments} pago(s) de suscripción</li>
+                        )}
+                      </ul>
+                    </>
+                  )}
+                </div>
+
+                <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setDeleteTargetStore(null)}>
+                    Cerrar
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      const storeToInactivate = deleteTargetStore;
+                      setDeleteTargetStore(null);
+                      setToggleStatusStore(storeToInactivate);
+                    }}>
+                    <Power className="h-3.5 w-3.5 mr-1.5" />
+                    Inactivar en su lugar
+                  </Button>
+                </div>
+              </div>
+            );
+          }
+
+          const hasCascadeExtras =
+            deleteCounts.customers > 0 || deleteCounts.statuses > 0 || deleteCounts.referrals > 0;
+          const matchesName =
+            deleteConfirmName.trim() === (deleteTargetStore?.store_name || '').trim();
+
+          return (
+            <div className="space-y-4 text-xs">
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+                Esta tienda no tiene fiados, abonos ni pagos de suscripción registrados. Es seguro eliminarla si es una tienda de prueba.
+              </div>
+
+              {hasCascadeExtras && (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 space-y-1">
+                  <p className="font-bold">También se eliminarán estos vínculos:</p>
+                  <ul className="list-disc pl-4 space-y-0.5">
+                    {deleteCounts.customers > 0 && (
+                      <li>{deleteCounts.customers} cliente(s) vinculados (el cliente global no se borra)</li>
+                    )}
+                    {deleteCounts.statuses > 0 && <li>{deleteCounts.statuses} estado(s) publicitarios</li>}
+                    {deleteCounts.referrals > 0 && (
+                      <li>{deleteCounts.referrals} registro(s) de referido asociado(s)</li>
+                    )}
+                  </ul>
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="delete-store-confirm" className="text-xs font-semibold text-slate-300 block mb-1.5">
+                  Escribe <strong className="text-white">{deleteTargetStore?.store_name}</strong> para confirmar:
+                </label>
+                <Input
+                  id="delete-store-confirm"
+                  name="delete_confirm_name"
+                  value={deleteConfirmName}
+                  onChange={(e) => setDeleteConfirmName(e.target.value)}
+                  placeholder={deleteTargetStore?.store_name || ''}
+                  autoComplete="off"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={deletingStore}
+                  onClick={() => setDeleteTargetStore(null)}>
+                  Cancelar
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={!matchesName}
+                  loading={deletingStore}
+                  onClick={handleConfirmDeleteStore}>
+                  <Trash2 className="h-3.5 w-3.5 mr-1.5" />
+                  Eliminar definitivamente
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
       </Modal>
     </div>
   );

@@ -4,6 +4,37 @@ import { createClient } from '@supabase/supabase-js';
  * Helpers for Tenderito subscription dates, formatting, and subscription_payments schema.
  */
 
+export function getDaysInactive(store) {
+  const ref = store?.last_activity_at || store?.created_at;
+  if (!ref) return null;
+  const past = new Date(ref);
+  if (Number.isNaN(past.getTime())) return null;
+  const diffMs = Date.now() - past.getTime();
+  return Math.max(0, Math.floor(diffMs / 86400000));
+}
+
+export function getInactivityMeta(days) {
+  if (days === null || days === undefined) {
+    return { label: 'Sin dato', badgeVariant: 'secondary', textClass: 'text-slate-400' };
+  }
+  if (days === 0) {
+    return { label: 'Activa hoy', badgeVariant: 'success', textClass: 'text-emerald-600' };
+  }
+  if (days < 7) {
+    return { label: `Hace ${days}d`, badgeVariant: 'success', textClass: 'text-emerald-600' };
+  }
+  if (days < 30) {
+    return { label: `Sin mov. ${days}d`, badgeVariant: 'secondary', textClass: 'text-slate-400' };
+  }
+  if (days < 180) {
+    return { label: `Sin mov. ${days}d`, badgeVariant: 'warning', textClass: 'text-amber-600' };
+  }
+  if (days < 365) {
+    return { label: `Inactiva ${days}d (+6m)`, badgeVariant: 'warning', textClass: 'text-orange-600' };
+  }
+  return { label: `Inactiva ${days}d (+12m)`, badgeVariant: 'destructive', textClass: 'text-red-600' };
+}
+
 export const REFERRALS_SQL = `-- Ejecutar en el SQL Editor de tu proyecto Supabase de Tenderito
 create table if not exists public.referrers (
   id uuid primary key default gen_random_uuid(),
